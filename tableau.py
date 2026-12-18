@@ -42,6 +42,7 @@ def etat_suivant(precedent: dict, pages: list[dict], maintenant: dt.datetime) ->
         nouvelles.append({
             "id": p["id"], "nom": p["nom"], "url": p["url"], "flux": p["flux"], "etat": p["etat"],
             "lue": lue, "n": len(entrees) if p["etat"] == "ok" else 0,
+            "resume": p.get("resume") if p["etat"] == "ok" else ancienne.get("resume"),
             "derniere_nouveaute": max((e["vue"] for e in entrees), default=None),
             "entrees": entrees,
         })
@@ -166,8 +167,13 @@ def page_principale(etat: dict, maintenant: dt.datetime) -> str:
     corps.append('</ul><h2>Pages lues</h2><ul class="carte">')
     for p in etat["pages"]:
         ok = p["etat"] == "ok"
-        info = (f'{p["n"]} entrée{"s" if p["n"] > 1 else ""} · nouveauté {il_y_a(p["derniere_nouveaute"], maintenant)}'
-                if ok else EXPLICATIONS[p["etat"]])
+        if not ok:
+            info = EXPLICATIONS[p["etat"]]
+        elif p.get("resume") and not p["n"]:  # une lecture (couleur, hauteur…) plutôt que des entrées
+            info = e(p["resume"])
+        else:
+            info = (f'{p["n"]} entrée{"s" if p["n"] > 1 else ""} · nouveauté {il_y_a(p["derniere_nouveaute"], maintenant)}'
+                    + (f' · {e(p["resume"])}' if p.get("resume") else ""))
         corps.append(f'<li class="{"" if ok else "panne"}"><a class="ligne" href="tableau/{e(p["id"])}.html">'
                      f'{icone("ok" if ok else "panne")}<div>{e(p["nom"])}<div class="info">{info}</div></div>'
                      f'<span class="fin">{ETATS[p["etat"]]}</span>{icone("chevron")}</a></li>')
@@ -193,6 +199,8 @@ def page_detail(p: dict, maintenant: dt.datetime) -> str:
     etat = f'{ETATS[p["etat"]]} · {p["n"]} entrée{"s" if p["n"] > 1 else ""}' if ok else \
         f'{ETATS[p["etat"]]} · {EXPLICATIONS[p["etat"]]}'
     lue = f'Lue {quand(p["lue"], maintenant)}' if p.get("lue") else "Jamais lue avec succès"
+    if p.get("resume"):
+        lue += f' · {e(p["resume"])}'
     corps = [
         f'<a class="retour" href="../tableau.html">{icone("retour")}{e(p["nom"])}</a>',
         f'<ul class="carte"><li class="{"" if ok else "panne"}"><div class="ligne">{icone("ok" if ok else "panne")}'

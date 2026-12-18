@@ -86,7 +86,7 @@ class Fabrique(unittest.TestCase):
         self.source = next(s for s in fabrique.SOURCES if s["id"] == "vigilance-66")
         self.maintenant = dt.datetime(2026, 12, 18, 16, 47, tzinfo=dt.timezone.utc)
         self.patches = [mock.patch.object(fabrique, "autorise", return_value=True),
-                        mock.patch.object(fabrique, "precedent", return_value=(None, {}))]
+                        mock.patch.object(fabrique, "precedent", return_value=(None, {}, []))]
         for p in self.patches:
             p.start()
 

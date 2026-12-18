@@ -36,6 +36,27 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
 - À la fin de chaque étape, donner en une ligne les nouvelles adresses de flux (pour la conversation qui code
   Mairie Poppins).
 
+## Le plan (une demande de fusion par étape ; attendre la fusion avant la suivante)
+
+1. Vigilance Météo-France des Pyrénées-Orientales → `vigilance-66.xml`. **Fait** (demande n° 4).
+2. Crues de la Têt → `crues-tet.xml` : vigilance Vigicrues du tronçon et hauteur Hub'Eau.
+3. Les autres communes de la CC Conflent Canigó qui ont un site : d'abord chercher un vrai flux RSS
+   (WordPress `/feed/`, Wix `/blog-feed.xml`, Jimdo…) ; s'il existe, ne rien fabriquer et le noter dans le
+   README (partie « Flux d'origine ») ; sinon le fabriquer en respectant ses mentions légales. Les plus
+   peuplées d'abord, cinq sites par demande de fusion : Vinça, Vernet-les-Bains, Ria-Sirach, Los Masos,
+   Marquixanes, Corneilla-de-Conflent, Fuilla (injoignable le 18/12), Joch, Olette, Codalet,
+   Molitg-les-Bains, Villefranche-de-Conflent, Estoher, Nyer, Casteil, Arboussols, Escaro, Fontpédrouse,
+   Campôme, Baillestavy, Py, Nohèdes, Tarerach, Valmanya, Oreilla (adresses dans la demande de la personne
+   du 18/12/2026). Déjà faits : Fillols, Prades. Déjà en RSS : CC Conflent Canigó, Catllar.
+4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
+   officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
+5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
+   départementales du Conflent) : flux officiel d'abord, sinon flux fabriqué.
+6. Délibérations de la CC Conflent Canigó → `cc-conflent-canigo-actes.xml` : les PDF (identifiants du type
+   `066-200049211-AAAAMMJJ-…-DE`) publiés sur https://www.conflentcanigo.fr/ seulement, **jamais un site tiers
+   qui les recopie**. Trouver la page (relevé), relire les mentions légales, puis un flux des PDF comme
+   `fillols-documents.xml` (titre = objet de la délibération, lien = PDF).
+
 ## Voir une page
 
 La session Claude ne peut pas joindre les sites des communes. Pour voir une page : lancer « Relevé des
@@ -48,7 +69,12 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - `fabrique.py` : `SOURCES` (une source = un flux `<id>.xml`, avec une ou plusieurs pages), lecture réseau,
   écriture du RSS, sortie `echec`/`pannes` pour le ticket.
   - Options d'une source : `sans_extrait` (pas de description), `vide_normal` (aucune entrée n'est pas une
-    panne), `cle` (nom de la variable d'environnement qui contient une clé, envoyée dans l'en-tête `apikey`).
+    panne), `cle` (nom de la variable d'environnement qui contient une clé, envoyée dans l'en-tête `apikey`),
+    `assembler` (fonction `(lectures, anciennes, maintenant) -> entrées` : les lecteurs rendent alors des
+    *lectures* — une couleur, une hauteur — et l'assembleur en fait les entrées du flux, en s'appuyant sur
+    les entrées du flux publié la fois d'avant, pour garder un historique).
+  - Une page d'une source avec `assembler` a un `resume` (le titre de sa lecture) que le tableau de bord
+    affiche à la place du nombre d'entrées.
   - États d'une page : `ok`, `vide` (aucune entrée, ou forme inattendue : le lecteur lève `ValueError`),
     `injoignable`, `interdit` (robots.txt), `cle` (clé absente, ou refusée : erreur 401/403).
 - `lecteurs.py` : un lecteur par forme de page, qui rend une liste d'entrées (dict : guid, titre, lien,
@@ -86,3 +112,27 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - La session Claude lit la documentation sur portail-api.meteofrance.fr, donneespubliques.meteofrance.fr,
   vigilance.meteofrance.fr et www.data.gouv.fr (réglage réseau « flux-conflent »), mais pas
   public-api.meteofrance.fr : les vraies données ne se voient que dans le journal de la fabrique.
+
+### Crues de la Têt (`crues-tet.xml`)
+
+- **Le code K224082001 du cahier des charges de Mairie Poppins est faux** : c'est « L'Allier à Prades –
+  Pont amont Seuges » (Prades, Haute-Loire). Il n'y a aucune station sur la Têt dans la commune de Prades
+  (66149). Stations de la Têt en service autour : Serdinya [Joncet] Y042401001 (amont), Ria-Sirach
+  Y043642201 (aucune mesure), **Marquixanes Y044401001** (juste en aval de Prades, choisie le 18/12/2026),
+  Rodès [Barrage de Vinça] Y046401001 (niveau de la retenue, pas de la rivière).
+- Hub'Eau Hydrométrie v2, sans compte ni clé, Licence Ouverte (citer l'auteur) :
+  `https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr?code_entite=<station>&grandeur_hydro=H&size=1&sort=desc`.
+  Hauteurs en **millimètres**, dates en UTC, mises à jour toutes les 5 minutes, un mois d'historique.
+  Référentiel : `/api/v2/hydrometrie/referentiel/stations?code_departement=66`.
+- Vigicrues : tronçon « Têt », code **MO12**, territoire Méditerranée Ouest (n° 21). Flux RSS officiel
+  limité au tronçon : `https://www.vigicrues.gouv.fr/territoire/rss?CdEntVigiCru=MO12` (un item
+  « Têt : <couleur> », description avec « (MO12) » et le territoire, pubDate = mise à jour). Son guid ne change
+  pas avec la couleur : c'est pour ça que la fabrique en fait un flux. Autre source officielle (plus lourde,
+  1 Mo) : `https://www.vigicrues.gouv.fr/services/InfoVigiCru.geojson` (champ `NivInfViCr`, 1 vert à 4 rouge).
+  Bulletins à 10 h et 16 h, plus souvent en crue. Pas de robots.txt. Contenus sous licence Etalab 2.0 :
+  citer « © VIGICRUES » et la date de mise à jour. Page de station : `https://www.vigicrues.gouv.fr/station/<code>`.
+- Le guid d'une entrée (`crues-tet-<couleur>-<AAAAMMJJhhmm de la mise à jour>`) ne change pas tant que la
+  couleur reste la même. Limite : si le flux publié est illisible au moment d'une fabrication, l'historique
+  repart de zéro (et une vigilance en cours redeviendrait une nouvelle entrée).
+- La session Claude joint aussi hubeau.eaufrance.fr, www.vigicrues.gouv.fr et auborddulit.github.io
+  (réglage réseau « flux-conflent ») : on peut y vérifier les vraies données et les flux publiés.

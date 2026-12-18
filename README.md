@@ -14,6 +14,7 @@ Des flux RSS **non officiels** pour les sites de communes du Conflent qui n'en p
 | Mairie de Fillols · documents | `https://auborddulit.github.io/flux-conflent/fillols-documents.xml` | Les PDF publiés : comptes rendus du conseil, documents officiels et arrêtés, La Fulla |
 | Mairie de Prades | `https://auborddulit.github.io/flux-conflent/prades.xml` | Les titres de la rubrique « L'info » de prades.com, **sans extrait** (le site réserve la reproduction) |
 | Vigilance météo · Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/vigilance-66.xml` | La vigilance Météo-France du département, aujourd'hui et demain : une entrée par phénomène et par couleur, à partir du jaune (« Vigilance orange vent · vendredi 18 décembre »). **Vide quand tout est vert.** |
+| Crues de la Têt | `https://auborddulit.github.io/flux-conflent/crues-tet.xml` | Une entrée à chaque changement de couleur de la vigilance crues du tronçon « Têt » (« Crues de la Têt : vigilance jaune », puis « retour au vert »), avec la dernière hauteur d'eau à Marquixanes, juste en aval de Prades. Les 10 derniers changements. **Vide tant que la Têt est restée au vert.** |
 
 ## Comment ça marche
 
@@ -25,6 +26,7 @@ Des flux RSS **non officiels** pour les sites de communes du Conflent qui n'en p
 ## Sources et licences
 
 - **Vigilance météo** : données de Météo-France (API « Bulletin Vigilance », [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf)). Chaque entrée cite Météo-France et l'heure du bulletin, et renvoie à [vigilance.meteofrance.fr](https://vigilance.meteofrance.fr/fr/pyrenees-orientales). La clé de l'API est rangée dans les secrets du dépôt (`METEO_FRANCE_CLE`) et n'apparaît nulle part ailleurs. Elle se renouvelle sur [portail-api.meteofrance.fr](https://portail-api.meteofrance.fr/web/fr/) (Mes API → Générer Token).
+- **Crues de la Têt** : la couleur vient du [flux RSS officiel de Vigicrues](https://www.vigicrues.gouv.fr/categorie/4) pour le tronçon « Têt » (code MO12), la hauteur d'eau de l'[API Hub'Eau Hydrométrie](https://hubeau.eaufrance.fr/page/api-hydrometrie), station « La Têt à Marquixanes » (Y044401001). Les deux sont sous Licence Ouverte : chaque entrée cite « © Vigicrues » et l'heure de mise à jour. Le flux officiel de Vigicrues garde le même identifiant quand la couleur change : c'est pour ça que la fabrique en tire un flux où chaque changement est une nouvelle entrée.
 
 ## Ajouter un site
 
