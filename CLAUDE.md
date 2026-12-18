@@ -158,6 +158,9 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - **La clé de la vigilance ne suffit pas** : un token ne vaut que pour les API auxquelles on était abonné au
   moment de le générer (FAQ du portail). Il faut s'abonner à « Météo des forêts », puis générer une nouvelle
   clé (elle vaut pour les deux API) et remplacer le secret `METEO_FRANCE_CLE`.
+- Vérifié le 18/12/2026 avec la nouvelle clé (une seule, pour les deux API) : la vigilance se lit toujours, et
+  Météo des forêts répond 404 hors saison même pour l'accès sélectif (la documentation annonçait un CSV vide) :
+  la page est « rien à signaler ».
 - **Accès aux massifs** : la préfecture des Pyrénées-Orientales (page « 2. Circulation dans les massifs… », mise à
   jour le 24/06/2025) renvoie à la carte des préfectures du pourtour méditerranéen, faite avec Météo-France et
   Valabre : https://www.risque-prevention-incendie.fr/pyrenees-orientales. Pas de `robots.txt`, pas de page de
