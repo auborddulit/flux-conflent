@@ -15,6 +15,7 @@ import argparse
 import datetime as dt
 import email.utils
 import html
+import http.client
 import os
 import sys
 import time
@@ -358,8 +359,11 @@ def lire(url: str, entetes: dict[str, str] | None = None) -> str:
     except urllib.error.HTTPError:
         raise  # le site a répondu (404, 500…) : il reste joignable
     except (urllib.error.URLError, TimeoutError, OSError) as err:
-        if site != urlsplit(ADRESSE_PUBLIQUE).netloc:  # les flux publiés restent relus un par un (dates, historique)
-            _injoignables[site] = str(getattr(err, "reason", err))
+        cause = getattr(err, "reason", err)
+        # Seulement un site qui ne répond pas du tout (délai, réseau, nom inconnu) : un serveur qui ferme la
+        # connexion a répondu (Météo-France le fait pour son robots.txt). Les flux publiés restent relus un par un.
+        if not isinstance(cause, http.client.HTTPException) and site != urlsplit(ADRESSE_PUBLIQUE).netloc:
+            _injoignables[site] = str(cause)
         raise
     try:
         return brut.decode("utf-8")

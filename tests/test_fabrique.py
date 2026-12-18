@@ -144,6 +144,25 @@ class Lecture(unittest.TestCase):
         with self.assertRaisesRegex(urllib.error.URLError, "déjà injoignable"):
             fabrique.lire(url + "autre-page")
 
+    def test_connexion_fermee_pas_retenue(self):
+        import http.server
+        import threading
+
+        class Ferme(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.close_connection = True  # ferme sans rien répondre, comme Météo-France pour robots.txt
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ferme)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        self.addCleanup(fabrique._injoignables.clear)
+        with self.assertRaises(OSError):
+            fabrique.lire(f"http://127.0.0.1:{srv.server_port}/robots.txt")
+        self.assertEqual(fabrique._injoignables, {})
+
     def test_page_normale(self):
         url = self.serveur(0)
         self.assertEqual(fabrique.lire(url), "<p>x</p>" * 5)

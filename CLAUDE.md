@@ -98,7 +98,8 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
     18/12/2026, la fabrication a dépassé sa limite de 10 minutes. Le journal s'écrit ligne par ligne : la dernière page affichée est celle d'avant la page lente.
   - Un site injoignable (délai dépassé, réseau) n'est plus rappelé pendant la même fabrication (`_injoignables`) :
     sinon chacune de ses pages attend 30 à 60 secondes (Villefranche, 5 pages : 5 minutes le 18/12/2026). Le site
-    des flux publiés (github.io) n'est pas concerné.
+    des flux publiés (github.io) n'est pas concerné, ni un serveur qui ferme la connexion sans répondre
+    (public-api.meteofrance.fr le fait pour `robots.txt`, alors que ses API se lisent).
   - Une page : `(nom, adresse, lecteur)` ou `(nom, adresse, lecteur, réglages)`. L'adresse peut être une
     fonction `(maintenant) -> adresse` (un fichier par jour). Réglages : `cle` (nom de la variable
     d'environnement qui contient une clé, envoyée dans l'en-tête `apikey` **à cette page seulement**), `accepte`
