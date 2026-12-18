@@ -247,7 +247,7 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
         except urllib.error.HTTPError as err:  # le message ne contient jamais la clé
             if err.code == 404 and absent_normal:  # hors saison, ou pas encore paru
                 page["etat"], page["resume"] = "rien", "pas de fichier en ce moment (hors saison, ou pas encore paru)"
-                print(f"  {url} : rien à signaler ({page['resume']})")
+                print(f"  {url} : rien à signaler, {page['resume']}")
                 lectures.append([])
                 continue
             if options.get("cle") and err.code in (401, 403):
