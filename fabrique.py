@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Fabrique de flux : lit les pages publiques des sites sans RSS et écrit un flux RSS par source.
+
+    python fabrique.py --sortie public
+
+Variables d'environnement :
+  ADRESSE_PUBLIQUE  adresse où les flux sont publiés (pour garder la date de première
+                    parution de chaque entrée), par défaut https://auborddulit.github.io/flux-conflent
+  GITHUB_OUTPUT     fourni par GitHub Actions : reçoit « echec=1 » si une page n'a rien donné
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import email.utils
+import html
+import os
+import sys
+import urllib.error
+import urllib.request
+import urllib.robotparser
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import lecteurs
+
+VERSION = "0.1"
+UA = f"flux-conflent/{VERSION} (+https://github.com/auborddulit/flux-conflent)"
+ADRESSE_PUBLIQUE = os.environ.get("ADRESSE_PUBLIQUE", "https://auborddulit.github.io/flux-conflent").rstrip("/")
+MEDIA = "http://search.yahoo.com/mrss/"
+ATOM = "http://www.w3.org/2005/Atom"
+ET.register_namespace("media", MEDIA)
+ET.register_namespace("atom", ATOM)
+
+SOURCES = [
+    {
+        "id": "fillols",
+        "nom": "Mairie de Fillols",
+        "site": "https://www.fillols.fr/",
+        "description": "Calendrier et actualités de fillols.fr (non officiel).",
+        "pages": [
+            ("https://www.fillols.fr/calendrier/le-village/fr", lecteurs.fillols_calendrier),
+            ("https://www.fillols.fr/actualites/accueil/fr", lecteurs.fillols_actualite),
+        ],
+    },
+    {
+        "id": "fillols-documents",
+        "nom": "Mairie de Fillols · documents",
+        "site": "https://www.fillols.fr/",
+        "description": "PDF publiés sur fillols.fr : comptes rendus, arrêtés, La Fulla (non officiel).",
+        "pages": [
+            ("https://www.fillols.fr/comptes-rendus-du-conseil-municipal/la-mairie/fr",
+             lecteurs.fillols_documents("Comptes rendus du conseil municipal")),
+            ("https://www.fillols.fr/documents-officiels-arretes-municipaux/la-mairie/fr",
+             lecteurs.fillols_documents("Documents officiels et arrêtés")),
+            ("https://www.fillols.fr/la-fulla/la-mairie/fr", lecteurs.fillols_documents("La Fulla")),
+        ],
+    },
+    {
+        "id": "prades",
+        "nom": "Mairie de Prades",
+        "site": "https://www.prades.com/",
+        "description": "Titres des articles « L'info » de prades.com, sans extrait (non officiel).",
+        "sans_extrait": True,
+        "pages": [("https://www.prades.com/", lecteurs.prades_info)],
+    },
+]
+
+
+# ------------------------------------------------------------------ réseau
+def lire(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        brut = r.read()
+        jeu = r.headers.get_content_charset() or "utf-8"
+    try:
+        return brut.decode("utf-8")
+    except UnicodeDecodeError:
+        return brut.decode("cp1252" if jeu.lower() in ("iso-8859-1", "latin-1") else jeu, errors="replace")
+
+
+_robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+
+
+def autorise(url: str) -> bool:
+    """Respecte le robots.txt du site (un fichier absent ou illisible n'interdit rien)."""
+    p = urlsplit(url)
+    racine = f"{p.scheme}://{p.netloc}"
+    if racine not in _robots:
+        rp = urllib.robotparser.RobotFileParser()
+        try:
+            texte = lire(racine + "/robots.txt")
+            rp.parse(texte.splitlines() if "<html" not in texte.lower() else [])
+            _robots[racine] = rp
+        except (urllib.error.URLError, TimeoutError, OSError):
+            _robots[racine] = None
+    rp = _robots[racine]
+    return rp is None or rp.can_fetch(UA, url)
+
+
+def precedent(source_id: str) -> tuple[str | None, dict[str, str]]:
+    """Le flux publié la dernière fois : son texte, et la date de parution de chaque entrée."""
+    try:
+        texte = lire(f"{ADRESSE_PUBLIQUE}/{source_id}.xml")
+        racine = ET.fromstring(texte)
+    except (urllib.error.URLError, TimeoutError, OSError, ET.ParseError):
+        return None, {}
+    dates = {}
+    for item in racine.iter("item"):
+        g, d = item.findtext("guid"), item.findtext("pubDate")
+        if g and d:
+            dates[g] = d
+    return texte, dates
+
+
+# -------------------------------------------------------------------- flux
+def ecrire_flux(source: dict, entrees: list[dict], dates: dict[str, str], maintenant: dt.datetime) -> str:
+    rss = ET.Element("rss", {"version": "2.0"})
+    canal = ET.SubElement(rss, "channel")
+    ET.SubElement(canal, "title").text = source["nom"]
+    ET.SubElement(canal, "link").text = source["site"]
+    ET.SubElement(canal, "description").text = source["description"]
+    ET.SubElement(canal, "language").text = "fr"
+    ET.SubElement(canal, "generator").text = UA
+    ET.SubElement(canal, f"{{{ATOM}}}link", {"href": f"{ADRESSE_PUBLIQUE}/{source['id']}.xml",
+                                            "rel": "self", "type": "application/rss+xml"})
+    ET.SubElement(canal, "lastBuildDate").text = email.utils.format_datetime(maintenant)
+    for e in entrees:
+        item = ET.SubElement(canal, "item")
+        ET.SubElement(item, "title").text = e["titre"]
+        ET.SubElement(item, "link").text = e["lien"]
+        ET.SubElement(item, "guid", {"isPermaLink": "false"}).text = e["guid"]
+        ET.SubElement(item, "pubDate").text = dates.get(e["guid"]) or email.utils.format_datetime(maintenant)
+        ET.SubElement(item, "category").text = e["categorie"]
+        texte = "" if source.get("sans_extrait") else e["extrait"]
+        if e["date_evenement"]:
+            texte = f"Le {e['date_evenement'].strftime('%d/%m/%Y')}. {texte}".strip()
+        if texte:
+            ET.SubElement(item, "description").text = texte
+        for pdf in e["pdfs"]:
+            ET.SubElement(item, f"{{{MEDIA}}}content", {"url": pdf, "type": "application/pdf", "medium": "document"})
+    ET.indent(rss)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(rss, encoding="unicode") + "\n"
+
+
+def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[str]]:
+    """Renvoie le texte du flux (ou None) et la liste des problèmes rencontrés."""
+    ancien, dates = precedent(source["id"])
+    entrees, problemes = [], []
+    for url, lecteur in source["pages"]:
+        if not autorise(url):
+            problemes.append(f"{url} : interdit par le robots.txt du site")
+            continue
+        try:
+            trouvees = lecteur(lire(url), url)
+        except (urllib.error.URLError, TimeoutError, OSError) as err:
+            problemes.append(f"{url} : page injoignable ({err})")
+            continue
+        if not trouvees:
+            problemes.append(f"{url} : la page ne donne plus aucune entrée (le site a peut-être changé)")
+        print(f"  {url} : {len(trouvees)} entrée(s)")
+        for e in trouvees:
+            quand = f"{e['date_evenement']:%d/%m/%Y} " if e["date_evenement"] else ""
+            print(f"    - {quand}{e['titre']}" + (f" · {len(e['pdfs'])} PDF" if e["pdfs"] and e["lien"] not in e["pdfs"] else ""))
+        entrees.extend(trouvees)
+    if problemes:
+        return ancien, problemes
+    uniques = {e["guid"]: e for e in entrees}
+    return ecrire_flux(source, list(uniques.values()), dates, maintenant), []
+
+
+def page_index(sources: list[dict]) -> str:
+    lignes = "\n".join(
+        f'<li><a href="{s["id"]}.xml">{html.escape(s["nom"])}</a> — {html.escape(s["description"])}</li>'
+        for s in sources)
+    return f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>flux-conflent</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="font-family:sans-serif;max-width:40em;margin:2em auto;padding:0 1em">
+<h1>flux-conflent</h1>
+<p>Flux RSS <strong>non officiels</strong> fabriqués à partir des pages publiques de sites de communes du Conflent
+qui n'en proposent pas. Chaque entrée renvoie à la page d'origine, qui fait foi.</p>
+<ul>
+{lignes}
+</ul>
+<p><a href="https://github.com/auborddulit/flux-conflent">Code source</a></p>
+</body></html>
+"""
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sortie", default="public")
+    args = ap.parse_args()
+    sortie = Path(args.sortie)
+    sortie.mkdir(parents=True, exist_ok=True)
+    maintenant = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    echec = False
+    for source in SOURCES:
+        print(f"{source['nom']} :")
+        texte, problemes = fabriquer(source, maintenant)
+        for p in problemes:
+            print(f"::error::{source['nom']} — {p}")
+            echec = True
+        if texte:
+            (sortie / f"{source['id']}.xml").write_text(texte, encoding="utf-8")
+            print(f"  → {source['id']}.xml" + (" (flux précédent gardé)" if problemes else ""))
+    (sortie / "index.html").write_text(page_index(SOURCES), encoding="utf-8")
+    if echec and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write("echec=1\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
