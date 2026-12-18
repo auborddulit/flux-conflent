@@ -2,6 +2,7 @@ import datetime as dt
 import os
 import sys
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -92,6 +93,79 @@ class Flux(unittest.TestCase):
         texte = fabrique.ecrire_flux(source, e, {}, maintenant)
         self.assertIn('type="application/pdf"', texte)
         self.assertIn("<description>Le 26/12/2026. Grand loto", texte)
+
+
+class Lecture(unittest.TestCase):
+    """Un site qui répond au compte-gouttes ne doit pas bloquer la fabrique (serveur local d'essai)."""
+
+    def serveur(self, pause):
+        import http.server
+        import threading
+        import time
+
+        class Goutte(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                for _ in range(5):
+                    self.wfile.write(b"<p>x</p>")
+                    self.wfile.flush()
+                    time.sleep(pause)
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Goutte)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_port}/"
+
+    def test_page_lente_arretee(self):
+        self.addCleanup(fabrique._injoignables.clear)
+        url = self.serveur(0.3)
+        ancien, fabrique.DUREE_MAX = fabrique.DUREE_MAX, 0.5
+        try:
+            with self.assertRaises(TimeoutError):
+                fabrique.lire(url)
+        finally:
+            fabrique.DUREE_MAX = ancien
+
+    def test_site_injoignable_pas_rappele(self):
+        fabrique._injoignables.clear()
+        self.addCleanup(fabrique._injoignables.clear)
+        url = self.serveur(0.3)
+        ancien, fabrique.DUREE_MAX = fabrique.DUREE_MAX, 0.5
+        try:
+            with self.assertRaises(TimeoutError):
+                fabrique.lire(url)
+        finally:
+            fabrique.DUREE_MAX = ancien
+        with self.assertRaisesRegex(urllib.error.URLError, "déjà injoignable"):
+            fabrique.lire(url + "autre-page")
+
+    def test_connexion_fermee_pas_retenue(self):
+        import http.server
+        import threading
+
+        class Ferme(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.close_connection = True  # ferme sans rien répondre, comme Météo-France pour robots.txt
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ferme)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        self.addCleanup(fabrique._injoignables.clear)
+        with self.assertRaises(OSError):
+            fabrique.lire(f"http://127.0.0.1:{srv.server_port}/robots.txt")
+        self.assertEqual(fabrique._injoignables, {})
+
+    def test_page_normale(self):
+        url = self.serveur(0)
+        self.assertEqual(fabrique.lire(url), "<p>x</p>" * 5)
 
 
 if __name__ == "__main__":

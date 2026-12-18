@@ -15,8 +15,10 @@ import argparse
 import datetime as dt
 import email.utils
 import html
+import http.client
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 import urllib.robotparser
@@ -255,6 +257,28 @@ SOURCES = [
         ],
     },
     {
+        "id": "prefecture-66",
+        "nom": "Préfecture des Pyrénées-Orientales",
+        "site": "https://www.pyrenees-orientales.gouv.fr/",
+        "description": "Les communiqués de presse, les mises à jour du point sécheresse et les recueils des actes "
+                       "administratifs de la préfecture des Pyrénées-Orientales (non officiel). Source : préfecture "
+                       "des Pyrénées-Orientales, Licence Ouverte Etalab 2.0.",
+        # Les communiqués du mois d'avant et les anciens points sécheresse quittent les pages lues : on les garde.
+        "assembler": lecteurs.garder_historique(80),
+        "pages": [
+            ("Préfecture · communiqués du mois", lecteurs.adresse_communiques(0), lecteurs.prefecture_communiques,
+             {"absent_normal": True}),
+            ("Préfecture · communiqués du mois d'avant", lecteurs.adresse_communiques(-1),
+             lecteurs.prefecture_communiques),
+            ("Préfecture · sécheresse",
+             f"{lecteurs.PREFECTURE_66}/Actions-de-l-Etat/Environnement-eau-risques-naturels-et-technologiques/"
+             "Eau-et-Peche/Reglementation-de-l-Eau/Secheresse/Point-sur-la-situation-et-sur-les-restrictions-d-usages-de-l-eau",
+             lecteurs.prefecture_secheresse),
+            ("Préfecture · recueil des actes administratifs", lecteurs.adresse_recueils, lecteurs.prefecture_recueils,
+             {"absent_normal": lecteurs.debut_d_annee}),
+        ],
+    },
+    {
         "id": "vigilance-66",
         "nom": "Vigilance météo · Pyrénées-Orientales",
         "site": "https://vigilance.meteofrance.fr/fr/pyrenees-orientales",
@@ -311,11 +335,36 @@ SOURCES = [
 
 
 # ------------------------------------------------------------------ réseau
+DUREE_MAX = 90  # secondes pour lire une page en entier : un site qui répond au compte-gouttes ne bloque pas tout
+
+
+_injoignables: dict[str, str] = {}  # site → erreur : on ne le rappelle plus pendant cette fabrication
+
+
 def lire(url: str, entetes: dict[str, str] | None = None) -> str:
+    site = urlsplit(url).netloc
+    if site in _injoignables:
+        raise urllib.error.URLError(f"site déjà injoignable dans cette fabrication : {_injoignables[site]}")
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr", **(entetes or {})})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        brut = r.read()
-        jeu = r.headers.get_content_charset() or "utf-8"
+    fin = time.monotonic() + DUREE_MAX
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            morceaux = []
+            while morceau := r.read1(65536):  # rend ce qui est arrivé, sans attendre 64 Ko
+                morceaux.append(morceau)
+                if time.monotonic() > fin:
+                    raise TimeoutError(f"lecture plus longue que {DUREE_MAX} secondes")
+            brut = b"".join(morceaux)
+            jeu = r.headers.get_content_charset() or "utf-8"
+    except urllib.error.HTTPError:
+        raise  # le site a répondu (404, 500…) : il reste joignable
+    except (urllib.error.URLError, TimeoutError, OSError) as err:
+        cause = getattr(err, "reason", err)
+        # Seulement un site qui ne répond pas du tout (délai, réseau, nom inconnu) : un serveur qui ferme la
+        # connexion a répondu (Météo-France le fait pour son robots.txt). Les flux publiés restent relus un par un.
+        if not isinstance(cause, http.client.HTTPException) and site != urlsplit(ADRESSE_PUBLIQUE).netloc:
+            _injoignables[site] = str(cause)
+        raise
     try:
         return brut.decode("utf-8")
     except UnicodeDecodeError:
@@ -500,6 +549,7 @@ qui n'en proposent pas. Chaque entrée renvoie à la page d'origine, qui fait fo
 
 
 def main() -> int:
+    sys.stdout.reconfigure(line_buffering=True)  # le journal montre chaque page dès qu'elle est lue
     ap = argparse.ArgumentParser()
     ap.add_argument("--sortie", default="public")
     args = ap.parse_args()

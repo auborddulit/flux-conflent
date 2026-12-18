@@ -976,3 +976,131 @@ def feux(prefixe: str, departement: str, nom_massif: str):
         return entrees[:HISTORIQUE_FEUX]
 
     return assembler
+
+
+# ------------------------------------------------- Préfecture des Pyrénées-Orientales
+# Site sous Licence Ouverte Etalab 2.0 (mentions légales) : chaque extrait cite la préfecture et la date.
+PREFECTURE_66 = "https://www.pyrenees-orientales.gouv.fr"
+MOIS_ADRESSE = ["Janvier", "Fevrier", "Mars", "Avril", "Mai", "Juin", "Juillet", "Aout", "Septembre", "Octobre",
+                "Novembre", "Decembre"]
+DATE_FR = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+
+
+def adresse_communiques(decalage: int):
+    """Les communiqués sont rangés par mois : …/Annee-2026/Decembre-2026. decalage 0 = ce mois-ci, -1 = le
+    mois d'avant (heure de Paris)."""
+
+    def adresse(maintenant: dt.datetime) -> str:
+        jour = maintenant.astimezone(PARIS).date()
+        mois = jour.year * 12 + jour.month - 1 + decalage
+        annee, numero = divmod(mois, 12)
+        return (f"{PREFECTURE_66}/Actualites/Communique-de-presse/Annee-{annee}/"
+                f"{MOIS_ADRESSE[numero]}-{annee}")
+
+    return adresse
+
+
+def adresse_recueils(maintenant: dt.datetime) -> str:
+    return f"{PREFECTURE_66}/Publications/Le-recueil-des-actes-administratifs/Annee-{maintenant.astimezone(PARIS).year}"
+
+
+def debut_d_annee(maintenant: dt.datetime) -> bool:
+    """En janvier, la page de l'année peut ne pas exister encore : son absence n'est pas une panne."""
+    return maintenant.astimezone(PARIS).month == 1
+
+
+def prefecture_communiques(html: str, url: str) -> list[dict]:
+    """Page d'un mois de communiqués : des cartes (div.fr-card) avec un lien a.fr-card__link et
+    « Publié le jj/mm/aaaa »."""
+    soup = BeautifulSoup(html, "html.parser")
+    entrees, vus = [], set()
+    for carte in soup.select("div.fr-card"):
+        a = carte.select_one("a.fr-card__link[href*='/Communique-de-presse/']")
+        if a is None or not propre(a.get_text(" ")):
+            continue
+        lien = adresse(url, a["href"])
+        if lien in vus:
+            continue
+        vus.add(lien)
+        detail = carte.select_one(".fr-card__detail")
+        m = DATE_FR.search(detail.get_text(" ") if detail else "")
+        date = f"{m[1]}/{m[2]}/{m[3]}" if m else ""
+        entrees.append({
+            "guid": f"prefecture-66-communique-{lien.rstrip('/').rsplit('/', 1)[-1].lower()}",
+            "titre": propre(a.get_text(" ")),
+            "lien": lien,
+            "extrait": "Communiqué de presse de la préfecture des Pyrénées-Orientales"
+                       + (f", publié le {date}." if date else "."),
+            "date_evenement": None,
+            "pdfs": [],
+            "categorie": "Communiqués de presse",
+        })
+    return entrees
+
+
+def prefecture_secheresse(html: str, url: str) -> list[dict]:
+    """Page « Point sur la situation et sur les restrictions d'usages de l'eau » : une entrée par mise à jour
+    (étiquette « Mis à jour le jj/mm/aaaa »)."""
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup.select(".fr-tag"):
+        texte = propre(tag.get_text(" "))
+        m = DATE_FR.search(texte)
+        if m and "mis à jour" in texte.lower():
+            break
+    else:
+        return []
+    date = f"{m[1]}/{m[2]}/{m[3]}"
+    return [{
+        "guid": f"prefecture-66-secheresse-{m[3]}{m[2]}{m[1]}",
+        "titre": f"Sécheresse : point sur la situation et les restrictions d'eau, mis à jour le {date}",
+        "lien": url,
+        "extrait": f"La préfecture des Pyrénées-Orientales a mis à jour le {date} son point sur la sécheresse "
+                   "et les restrictions d'usages de l'eau dans le département.",
+        "date_evenement": None,
+        "pdfs": [],
+        "categorie": "Sécheresse",
+    }]
+
+
+RECUEILS_GARDES = 20
+
+
+def prefecture_recueils(html: str, url: str) -> list[dict]:
+    """Page d'une année du recueil des actes administratifs : des liens a.fr-link--download
+    « Télécharger Recueil du 18 décembre 2026 », suivis de « PDF - 14,72 Mb - 18/12/2026 ».
+    La page range les recueils par mois, sans ordre d'ensemble (plus de 300 en décembre) : on garde
+    les RECUEILS_GARDES plus récents, d'après leur date de dépôt."""
+    soup = BeautifulSoup(html, "html.parser")
+    entrees, vus, depots = [], set(), {}
+    for a in soup.select("a.fr-link--download[href]"):
+        if "/telechargement/" not in a["href"] or not a["href"].lower().endswith(".pdf"):
+            continue
+        lien = adresse(url, a["href"])
+        if lien in vus:
+            continue
+        vus.add(lien)
+        detail = a.select_one(".fr-link__detail")
+        poids = propre(detail.get_text(" ")) if detail else ""
+        if detail:
+            detail.extract()
+        nom = re.sub(r"^t[ée]l[ée]charger\s*", "", propre(a.get_text(" ")), flags=re.I)
+        nom = re.sub(r"[_]+", " ", nom).strip()
+        if not nom:
+            continue
+        numero = re.search(r"/telechargement/(\d+)/", a["href"])
+        m = DATE_FR.search(poids)
+        depots[lien] = (m[3] + m[2] + m[1]) if m else ""
+        entrees.append({
+            "guid": f"prefecture-66-recueil-{numero[1] if numero else empreinte(lien)}",
+            "titre": f"Actes administratifs · {nom}",
+            "lien": lien,
+            "extrait": "Recueil des actes administratifs de la préfecture des Pyrénées-Orientales"
+                       + (f", publié le {m[1]}/{m[2]}/{m[3]}" if m else "")
+                       + (f" ({poids.split(' - ')[1]})." if poids.count(" - ") >= 2 else "."),
+            "date_evenement": None,
+            "pdfs": [lien],
+            "categorie": "Recueil des actes administratifs",
+        })
+    entrees.sort(key=lambda e: depots[e["lien"]], reverse=True)
+    return entrees[:RECUEILS_GARDES]
+
