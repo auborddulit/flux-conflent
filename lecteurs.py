@@ -1191,3 +1191,73 @@ def tourisme_canigo_agenda(html: str, url: str) -> list[dict]:
             "categorie": "Agenda",
         })
     return entrees
+
+
+# ------------------------------------------------- étape 6 : délibérations de la CC Conflent Canigó
+MOIS_SANS_ACCENT = {m.translate(str.maketrans("éû", "eu")): n for n, m in enumerate(MOIS, 1)}
+SEANCE_CC = re.compile(r"^CONSEIL\s+(?:COMMUNAUTAIRE\s+)?DU\s+(\d{1,2})(?:er)?\s+([A-Za-zÀ-ÿ]+)\s+(\d{4})", re.I)
+LISTE_CC = re.compile(r"^(\d{2})\.(\d{2})\.(\d{4})$")
+NUMERO_CC = re.compile(r"^(\d[\d ]*?)\s*-\s*(\d{2})\b")
+# Un titre qui nomme une personne (« entre Madame … », « Projet de Prénom Nom », « (Prénom Nom) ») n'est pas repris.
+PERSONNE_NOMMEE = re.compile(
+    r"\b(Madame|Monsieur|Mme|Mlle|M\.|Mr)\s+[A-ZÀ-Ý]"
+    r"|\b(?i:projet\s+de)\s+[A-ZÀ-Ý][a-zà-ÿ]+\s+[A-ZÀ-Ý]"
+    r"|\(\s*[A-ZÀ-Ý][a-zà-ÿ]+\s+[A-ZÀ-Ý][A-Za-zà-ÿ-]+\s*\)")
+
+
+def _date_seance(texte: str) -> dt.date | None:
+    m = SEANCE_CC.match(texte)
+    if not m:
+        return None
+    mois = MOIS_SANS_ACCENT.get(m[2].lower().translate(str.maketrans("éèêûô", "eeeuo")))
+    try:
+        return dt.date(int(m[3]), mois, int(m[1])) if mois else None
+    except ValueError:
+        return None
+
+
+def cc_conflent_canigo_deliberations(html: str, url: str) -> list[dict]:
+    """Page « Délibérations » de conflentcanigo.fr (Wix) : des paragraphes p, « CONSEIL DU 10 DECEMBRE 2026 », puis
+    une ligne par délibération, « 343-26 Décision modificative… », liée à son PDF (/_files/ugd/….pdf) quand elle
+    est publiée. En haut, « Liste des délibérations examinées par le Conseil » : des dates « 19.11.2026 » liées
+    à un PDF. Titre = objet de la délibération, lien = PDF, date = séance."""
+    soup = BeautifulSoup(html, "html.parser")
+    entrees, par_lien = [], {}
+    seance, seances_vues = None, 0
+    for p in soup.find_all("p"):
+        texte = propre(p.get_text(" ")).replace("\u200b", "").strip()
+        if not texte:
+            continue
+        date = _date_seance(texte)
+        if date:
+            seance, seances_vues = date, seances_vues + 1
+            continue
+        liens = [adresse(url, a["href"]) for a in p.find_all("a", href=True)
+                 if a["href"].lower().split("?")[0].endswith(".pdf")]
+        if not liens:
+            continue
+        lien = liens[0]
+        if lien in par_lien:  # un titre coupé sur deux paragraphes, liés au même PDF
+            e = par_lien[lien]
+            if texte not in e["titre"]:
+                e["titre"] = f"{e['titre']} {texte}"
+            continue
+        liste = LISTE_CC.match(texte)
+        if liste:
+            jour = dt.date(int(liste[3]), int(liste[2]), int(liste[1]))
+            e = {"guid": f"cc-conflent-canigo-liste-deliberations-{jour:%Y%m%d}",
+                 "titre": f"Liste des délibérations examinées par le conseil du {jour:%d/%m/%Y}",
+                 "date_evenement": jour}
+        else:
+            numero = NUMERO_CC.match(texte)
+            code = f"{numero[1].replace(' ', '')}-{numero[2]}" if numero else ""
+            e = {"guid": f"cc-conflent-canigo-deliberation-{code or empreinte(lien)}",
+                 "titre": texte, "date_evenement": seance}
+            if PERSONNE_NOMMEE.search(texte):
+                e["titre"] = f"Délibération {code}" if code else "Délibération du conseil communautaire"
+        e.update({"lien": lien, "extrait": "", "pdfs": [lien], "categorie": "Délibérations du conseil communautaire"})
+        par_lien[lien] = e
+        entrees.append(e)
+    if entrees and not seances_vues:
+        raise ValueError("aucun titre « CONSEIL DU … » : la page a changé de forme")
+    return entrees

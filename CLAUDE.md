@@ -85,6 +85,7 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    `066-200049211-AAAAMMJJ-…-DE`) publiés sur https://www.conflentcanigo.fr/ seulement, **jamais un site tiers
    qui les recopie**. Trouver la page (relevé), relire les mentions légales, puis un flux des PDF comme
    `fillols-documents.xml` (titre = objet de la délibération, lien = PDF).
+   **En cours (demande n° 16)** : page « Délibérations » lue, `sans_extrait` (reproduction interdite sans autorisation).
 
 ## Voir une page
 
@@ -325,3 +326,20 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   départementales » renvoie à **inforoute66.fr** (carte Inforoute/Logipro, données chargées par script) : mentions
   légales qui interdisent toute reproduction « notamment par téléchargement » et tout lien sans autorisation écrite
   → pas lu. `/tag/routes/feed/` : grands travaux seulement.
+
+### Délibérations de la CC Conflent Canigó (`cc-conflent-canigo-actes.xml`)
+
+- conflentcanigo.fr (Wix) : `robots.txt` qui permet tout (sauf `?lightbox=`) ; mentions légales : reproduction interdite
+  sans autorisation écrite → `sans_extrait`. Son vrai flux `/blog-feed.xml` ne donne que les actualités.
+- **Les adresses avec accents doivent être encodées** (`/institution/d%C3%A9liberations`) : sinon `urllib` échoue
+  (UnicodeEncodeError), dans la fabrique comme dans le relevé.
+- Page « Délibérations » : des paragraphes `p` ; « CONSEIL DU 10 DECEMBRE 2026 » (sans accent), puis une ligne par
+  délibération « 343-26 Objet », liée au PDF (`/_files/ugd/<hash>.pdf`) quand il est publié (les lignes sans lien
+  sont des points à l'ordre du jour, pas encore publiés). Un objet peut être coupé sur deux paragraphes liés au même
+  PDF. En haut : « Liste des délibérations examinées par le Conseil », des dates « 19.11.2026 » liées à un PDF. Les
+  identifiants `066-200049211-…-DE` ne sont que dans les PDF. Guid = numéro (« 3 34-26 » → `334-26`).
+- Vie privée : un objet qui nomme une personne (« Madame … », « Projet de Prénom Nom », « (Prénom Nom) ») devient
+  « Délibération 277-26 » (le PDF reste lié). Les élus nommés le sont surtout dans les arrêtés, non lus.
+- Autres pages, non lues : arrêtés (`/copie-de-arr%C3%AAt%C3%A9s`, des noms de personnes dans les titres),
+  délibérations de l'EPIC tourisme (`/copie-de-d%C3%A9lib%C3%A9rations-2024`, site Jimdo intégré), ordres du jour
+  (`/ordre-du-jour`), procès-verbaux (`/conseils`).

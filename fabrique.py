@@ -257,6 +257,17 @@ SOURCES = [
         ],
     },
     {
+        "id": "cc-conflent-canigo-actes",
+        "nom": "CC Conflent Canigó · délibérations",
+        "site": "https://www.conflentcanigo.fr/",
+        "description": "Délibérations du conseil communautaire publiées en PDF sur conflentcanigo.fr : objet, date "
+                       "de la séance et lien vers le PDF, sans extrait (non officiel).",
+        "sans_extrait": True,
+        "pages": [("CC Conflent Canigó · délibérations",
+                   "https://www.conflentcanigo.fr/institution/d%C3%A9liberations",
+                   lecteurs.cc_conflent_canigo_deliberations)],
+    },
+    {
         "id": "parc-pyrenees-catalanes-agenda",
         "nom": "Parc naturel régional des Pyrénées catalanes · agenda",
         "site": "https://www.parc-pyrenees-catalanes.fr/",
