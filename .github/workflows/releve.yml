@@ -1,0 +1,25 @@
+name: Relevé des pages
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Afficher la structure des pages
+        run: >
+          python outils/releve.py
+          https://www.fillols.fr/actualites/accueil/fr
+          https://www.fillols.fr/calendrier/le-village/fr
+          https://www.prades.com/
+          https://www.prades.com/articles-6/
