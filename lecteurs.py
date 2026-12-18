@@ -320,6 +320,124 @@ def nyer_liste(prefixe: str, categorie: str):
     return lire
 
 
+# ------------------------------------------------------- Arboussols (Neopse)
+def _neopse_numero(lien: str) -> str:
+    """Le numéro de la fiche dans l'adresse : /fr/nw/2437996/2838916/la-cabana-del-troc → 2838916."""
+    m = re.search(r"/(\d+)(?:/[^/]*)?$", urlsplit(lien).path)
+    return m[1] if m else empreinte(lien)
+
+
+def _entree_simple(guid: str, titre: str, lien: str, categorie: str, pdfs=()) -> dict:
+    return {"guid": guid, "titre": titre, "lien": lien, "extrait": "", "date_evenement": None,
+            "pdfs": list(pdfs), "categorie": categorie}
+
+
+def neopse_actualites(prefixe: str):
+    """Page « Actualités » d'un site Neopse (Réseau des communes) : des div.card avec un h2.card-title."""
+
+    def lire(html: str, url: str) -> list[dict]:
+        soup = BeautifulSoup(html, "html.parser")
+        entrees, vus = [], set()
+        for carte in soup.select("div.card"):
+            titre = carte.select_one(".card-title")
+            a = titre.find_parent("a", href=True) if titre else None
+            if a is None or not propre(titre.get_text(" ")):
+                continue
+            lien = adresse(url, a["href"])
+            if lien not in vus:
+                vus.add(lien)
+                entrees.append(_entree_simple(f"{prefixe}-actu-{_neopse_numero(lien)}", propre(titre.get_text(" ")),
+                                              lien, "Actualités"))
+        return entrees
+
+    return lire
+
+
+def neopse_comptes_rendus(prefixe: str):
+    """Page « Comptes rendus » d'un site Neopse : un tableau, une ligne tr.eLink par document (date, lien, nom)."""
+
+    def lire(html: str, url: str) -> list[dict]:
+        soup = BeautifulSoup(html, "html.parser")
+        entrees, vus = [], set()
+        for ligne in soup.select("tr.eLink"):
+            a = ligne.find("a", href=True)
+            titre = propre(a.get_text(" ")) if a else ""
+            if not titre:
+                continue
+            lien = adresse(url, a["href"])
+            if lien not in vus:
+                vus.add(lien)
+                entrees.append(_entree_simple(f"{prefixe}-compte-rendu-{_neopse_numero(lien)}", titre, lien,
+                                              "Comptes rendus"))
+        return entrees
+
+    return lire
+
+
+def neopse_publications(prefixe: str, categorie: str):
+    """Page de publications d'un site Neopse (« La gazette ») : un bloc div.col-sm-8 par numéro, avec un h3
+    (le titre), un p (la date) et les fichiers à télécharger (api.neopse.com/…/files/download/<n>)."""
+
+    def lire(html: str, url: str) -> list[dict]:
+        soup = BeautifulSoup(html, "html.parser")
+        entrees, vus = [], set()
+        for bloc in soup.select("div.col-sm-8"):
+            fichiers = [adresse(url, a["href"]) for a in bloc.find_all("a", href=True) if "/files/download/" in a["href"]]
+            titre = bloc.find(["h2", "h3", "h4"])
+            if not fichiers or titre is None or not propre(titre.get_text(" ")):
+                continue
+            date = titre.find_next_sibling("p")
+            nom = propre(titre.get_text(" "))
+            if date is not None and not date.get("class") and propre(date.get_text(" ")):
+                nom += f" · {propre(date.get_text(' '))}"
+            if fichiers[0] not in vus:
+                vus.add(fichiers[0])
+                entrees.append(_entree_simple(f"{prefixe}-publication-{_neopse_numero(fichiers[0])}", nom,
+                                              fichiers[0], categorie, fichiers))
+        return entrees
+
+    return lire
+
+
+# ---------------------------------------------------------------- Baillestavy
+def garder_historique(nombre: int):
+    """Assembleur pour une page qui ne montre que sa dernière publication (Baillestavy) : les entrées lues,
+    puis celles du flux publié la fois d'avant qui n'y sont plus, jusqu'à `nombre`."""
+
+    def assembler(lectures: list[list[dict]], anciennes: list[dict], maintenant: dt.datetime) -> list[dict]:
+        lues = [e for lecture in lectures for e in lecture]
+        vus = {e["guid"] for e in lues}
+        return (lues + [e for e in anciennes if e["guid"] not in vus])[:nombre]
+
+    return assembler
+
+
+def baillestavy_proces_verbal(html: str, url: str) -> list[dict]:
+    """Page « Compte rendu du Conseil Municipal » (même fabricant que Fillols) : elle montre le dernier
+    procès-verbal en entier, titré « Procès verbal du conseil municipal du … ». Une entrée par procès-verbal."""
+    zone = contenu_fillols(html)
+    if zone is None:
+        return []
+    for fort in zone.find_all(["strong", "b", "u"]):
+        titre = propre(fort.get_text(" "))
+        if re.match(r"proc[eè]s[\s-]*verbal", titre, re.I):
+            break
+    else:
+        return []
+    texte = propre(zone.get_text(" "))
+    suite = texte.split(titre, 1)[-1]
+    phrase = re.split(r"(?<=[.])\s", suite.strip(), maxsplit=1)[0]
+    return [{
+        "guid": f"baillestavy-proces-verbal-{empreinte(titre.lower())}",
+        "titre": titre[:1].upper() + titre[1:],
+        "lien": url,
+        "extrait": extrait(phrase),
+        "date_evenement": None,
+        "pdfs": pdfs_de(zone, url),
+        "categorie": "Procès-verbaux",
+    }]
+
+
 # -------------------------------------------------------------- Marquixanes
 marquixanes_comptes_rendus = dflip_documents("marquixanes", "Comptes rendus du conseil")
 

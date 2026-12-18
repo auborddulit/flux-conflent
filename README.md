@@ -23,6 +23,9 @@ Des flux RSS **non officiels** pour les sites de communes du Conflent qui n'en p
 | Mairie de Codalet · bulletin | `https://auborddulit.github.io/flux-conflent/codalet-documents.xml` | Le bulletin « Codalet Infos » en PDF, repris de l'accueil |
 | Mairie de Villefranche-de-Conflent · documents | `https://auborddulit.github.io/flux-conflent/villefranche-de-conflent-documents.xml` | Les PDF publiés : procès-verbaux, délibérations, arrêtés, ordres du jour du conseil municipal |
 | Mairie de Nyer | `https://auborddulit.github.io/flux-conflent/nyer.xml` | Les actualités et les procès-verbaux du conseil, **sans extrait** (le site interdit la reproduction de ses textes) |
+| Mairie d'Arboussols | `https://auborddulit.github.io/flux-conflent/arboussols.xml` | Les actualités, les comptes rendus (délibérations, arrêtés, procès-verbaux) et la gazette, **sans extrait** |
+| Mairie de Campôme · documents | `https://auborddulit.github.io/flux-conflent/campome-documents.xml` | Les PDF publiés : délibérations du conseil municipal, arrêtés, gazette |
+| Mairie de Baillestavy | `https://auborddulit.github.io/flux-conflent/baillestavy.xml` | Les procès-verbaux du conseil municipal, à mesure qu'ils paraissent (le site ne montre que le dernier ; le flux garde les 20 derniers) |
 | Vigilance météo · Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/vigilance-66.xml` | La vigilance Météo-France du département, aujourd'hui et demain : une entrée par phénomène et par couleur, à partir du jaune (« Vigilance orange vent · vendredi 18 décembre »). **Vide quand tout est vert.** |
 | Crues de la Têt | `https://auborddulit.github.io/flux-conflent/crues-tet.xml` | Une entrée à chaque changement de couleur de la vigilance crues du tronçon « Têt » (« Crues de la Têt : vigilance jaune », puis « retour au vert »), avec la dernière hauteur d'eau à Marquixanes, juste en aval de Prades. Les 10 derniers changements. **Vide tant que la Têt est restée au vert.** |
 | Feux de forêt · Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/feux-66.xml` | En saison (juin à septembre) : le danger de feux du département pour demain et après-demain, à partir de « modéré » (« Danger de feux : très élevé demain (samedi 18 juillet) »), et les interdictions d'accès au massif du Conflent, orange et rouge (« Massif du Conflent : accès interdit demain »). Une entrée quand le niveau change ; tant qu'il reste le même, l'entrée s'allonge. **Vide hors saison et quand le danger est faible.** |
@@ -44,6 +47,8 @@ Ces sites ont déjà un vrai flux RSS : la fabrique ne le refait pas, il suffit 
 | Mairie de Joch | `https://www.joch.fr/feed/` | Un article par année, complété au fil de l'année : on ne voit pas les nouvelles (d'où le flux `joch.xml`) |
 | Mairie de Codalet | `https://codalet.fr/feed` | Figé : rien depuis 2024 |
 | Mairie de Villefranche-de-Conflent | `https://villefranchedeconflent.fr/feed/` | Actualités et agenda, à jour |
+| Mairie de Fontpédrouse | `https://fontpedrouse.com/feed/` | Actualités et comptes rendus du conseil, à jour |
+| Mairie de Campôme | `https://campome.com/index.php/feed/` | Vide |
 | Vernet-les-Bains · lettre d'information | `https://newsletter-vernetlesbains.blogspot.com/feeds/posts/default` | Flux Atom de la lettre d'information de la commune. Le site de la mairie est en refonte : on attend le nouveau. |
 
 ## Comment ça marche
