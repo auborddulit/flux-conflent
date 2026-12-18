@@ -68,6 +68,18 @@ class Lecteurs(unittest.TestCase):
         self.assertEqual(e[0]["extrait"], "Recueil des actes administratifs de la préfecture des Pyrénées-Orientales, "
                                           "publié le 18/12/2026 (14,72 Mb).")
 
+    def test_recueils_les_plus_recents(self):
+        liens = "".join(
+            f'<a class="fr-link--download" href="/contenu/telechargement/{n}/1/file/R{n}.pdf">Recueil {n}'
+            f'<span class="fr-link__detail">PDF - 1 Mb - {n % 28 + 1:02d}/{n % 12 + 1:02d}/2026</span></a>'
+            for n in range(30))
+        e = lecteurs.prefecture_recueils(f"<html><body>{liens}</body></html>", BASE)
+        self.assertEqual(len(e), lecteurs.RECUEILS_GARDES)
+        self.assertEqual(e[0]["titre"], "Actes administratifs · Recueil 23")  # 24/12/2026, le plus récent
+        dates = [x["extrait"].split("publié le ")[1][:10] for x in e]
+        cles = [d[6:] + d[3:5] + d[:2] for d in dates]
+        self.assertEqual(cles, sorted(cles, reverse=True))
+
 
 if __name__ == "__main__":
     unittest.main()

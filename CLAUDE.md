@@ -292,7 +292,8 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - Sécheresse : page « Point sur la situation et sur les restrictions d'usages de l'eau », étiquette `.fr-tag`
   « Mis à jour le jj/mm/aaaa » ; une entrée par mise à jour. Ses ~200 PDF ne sont pas repris.
 - Recueil des actes administratifs : `/Publications/Le-recueil-des-actes-administratifs/Annee-AAAA`, liens
-  `a.fr-link--download` vers `/contenu/telechargement/<n>/<n>/file/….pdf` (« PDF - 14,72 Mb - 18/12/2026 »). En
+  `a.fr-link--download` vers `/contenu/telechargement/<n>/<n>/file/….pdf` (« PDF - 14,72 Mb - 18/12/2026 »). La page
+  range plus de 300 recueils par mois, sans ordre d'ensemble : on garde les 20 plus récents d'après cette date. En
   janvier, la page de l'année absente n'est pas une panne.
 - La page de la sous-préfecture de Prades (`/Services-de-l-Etat/Prefecture-et-sous-prefectures/Sous-prefecture-de-Prades`)
   ne donne que l'adresse et les horaires.

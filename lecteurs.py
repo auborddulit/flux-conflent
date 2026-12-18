@@ -1062,11 +1062,16 @@ def prefecture_secheresse(html: str, url: str) -> list[dict]:
     }]
 
 
+RECUEILS_GARDES = 20
+
+
 def prefecture_recueils(html: str, url: str) -> list[dict]:
     """Page d'une année du recueil des actes administratifs : des liens a.fr-link--download
-    « Télécharger Recueil du 18 décembre 2026 », suivis de « PDF - 14,72 Mb - 18/12/2026 »."""
+    « Télécharger Recueil du 18 décembre 2026 », suivis de « PDF - 14,72 Mb - 18/12/2026 ».
+    La page range les recueils par mois, sans ordre d'ensemble (plus de 300 en décembre) : on garde
+    les RECUEILS_GARDES plus récents, d'après leur date de dépôt."""
     soup = BeautifulSoup(html, "html.parser")
-    entrees, vus = [], set()
+    entrees, vus, depots = [], set(), {}
     for a in soup.select("a.fr-link--download[href]"):
         if "/telechargement/" not in a["href"] or not a["href"].lower().endswith(".pdf"):
             continue
@@ -1084,6 +1089,7 @@ def prefecture_recueils(html: str, url: str) -> list[dict]:
             continue
         numero = re.search(r"/telechargement/(\d+)/", a["href"])
         m = DATE_FR.search(poids)
+        depots[lien] = (m[3] + m[2] + m[1]) if m else ""
         entrees.append({
             "guid": f"prefecture-66-recueil-{numero[1] if numero else empreinte(lien)}",
             "titre": f"Actes administratifs · {nom}",
@@ -1095,5 +1101,6 @@ def prefecture_recueils(html: str, url: str) -> list[dict]:
             "pdfs": [lien],
             "categorie": "Recueil des actes administratifs",
         })
-    return entrees
+    entrees.sort(key=lambda e: depots[e["lien"]], reverse=True)
+    return entrees[:RECUEILS_GARDES]
 
