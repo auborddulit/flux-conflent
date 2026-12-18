@@ -160,6 +160,9 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
         if not trouvees:
             problemes.append(f"{url} : la page ne donne plus aucune entrée (le site a peut-être changé)")
         print(f"  {url} : {len(trouvees)} entrée(s)")
+        for e in trouvees:
+            quand = f"{e['date_evenement']:%d/%m/%Y} " if e["date_evenement"] else ""
+            print(f"    - {quand}{e['titre']}" + (f" · {len(e['pdfs'])} PDF" if e["pdfs"] and e["lien"] not in e["pdfs"] else ""))
         entrees.extend(trouvees)
     if problemes:
         return ancien, problemes
