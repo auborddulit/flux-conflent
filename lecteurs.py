@@ -1128,19 +1128,21 @@ def pnr_agenda(html: str, url: str) -> list[dict]:
         periode = propre(meta.get_text(" ")) if meta else ""
         themes = [propre(t.get_text(" ")) for t in bloc.select(".entry-meta .category a")]
         texte = bloc.select_one(".entry-content")
-        morceaux = [periode + "." if periode else "", extrait(texte.get_text(" ")) if texte else ""]
-        jours = PERIODE_PNR.findall(periode)
+        court = extrait(texte.get_text(" ")) if texte else ""
         try:
-            date = dt.date(int(jours[0][2]), int(jours[0][1]), int(jours[0][0])) if len(jours) == 1 else None
+            jours = [dt.date(int(a_), int(m_), int(j_)) for j_, m_, a_ in PERIODE_PNR.findall(periode)]
         except ValueError:
-            date = None
+            jours = []
+        debut = jours[0] if jours else None
+        fin = jours[1] if len(jours) > 1 and jours[1] != jours[0] else None
         entrees.append({
             "guid": f"parc-pyrenees-catalanes-agenda-{bloc['id'][5:]}",
             "titre": titre,
             "lien": adresse(url, a["href"]),
-            # une seule date : elle va dans date_evenement (« Le … ») ; une période reste écrite en entier
-            "extrait": " ".join(m for m in ([morceaux[1]] if date else morceaux) if m),
-            "date_evenement": date,
+            # la fabrique écrit « Le … » ou « Du … au … » en tête ; une période illisible reste dans l'extrait
+            "extrait": court if debut else " ".join(m for m in (periode + "." if periode else "", court) if m),
+            "date_evenement": debut,
+            "date_fin": fin,
             "pdfs": pdfs_de(bloc, url),
             "categorie": "Agenda" + (f" · {', '.join(themes)}" if themes else ""),
         })
@@ -1181,9 +1183,11 @@ def tourisme_canigo_agenda(html: str, url: str) -> list[dict]:
             date = dt.date.fromisoformat(jour["datetime"][:10]) if jour else None
         except ValueError:
             date = None
+        lieu = propre(lieu.get_text(" ")) if lieu else ""
         entrees.append({
             "guid": guid,
-            "titre": propre(titre.get_text(" ")) + (f" · {propre(lieu.get_text(' '))}" if lieu else ""),
+            "titre": propre(titre.get_text(" ")) + (f" · {lieu}" if lieu else ""),
+            "lieu": lieu,
             "lien": lien,
             "extrait": "",
             "date_evenement": date,

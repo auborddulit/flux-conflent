@@ -73,19 +73,23 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    construction), Casteil (délai dépassé), Olette (503), Vernet-les-Bains (nouveau site).
 4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
    officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
-   **En cours (demande n° 13)** : `prefecture-66.xml` = tous les communiqués de presse, le point sécheresse et les
+   **Fait (demande n° 13)** : `prefecture-66.xml` = tous les communiqués de presse, le point sécheresse et les
    recueils des actes administratifs (choix de la personne le 18/12/2026). La sous-préfecture de Prades n'a pas
    d'actualités (page d'adresse et d'horaires seulement).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
    départementales du Conflent) : flux officiel d'abord, sinon flux fabriqué.
-   **En cours (demande n° 15)** : Parc et Département ont de vrais flux (README) ; fabriqués : l'agenda complet du
+   **Fait (demande n° 15)** : Parc et Département ont de vrais flux (README) ; fabriqués : l'agenda complet du
    Parc et l'agenda de l'office de tourisme (sans extrait). **Routes départementales : pas ajoutées** (inforoute66.fr
    interdit toute reproduction et tout lien sans autorisation écrite ; choix de la personne le 18/12/2026).
 6. Délibérations de la CC Conflent Canigó → `cc-conflent-canigo-actes.xml` : les PDF (identifiants du type
    `066-200049211-AAAAMMJJ-…-DE`) publiés sur https://www.conflentcanigo.fr/ seulement, **jamais un site tiers
    qui les recopie**. Trouver la page (relevé), relire les mentions légales, puis un flux des PDF comme
    `fillols-documents.xml` (titre = objet de la délibération, lien = PDF).
-   **En cours (demande n° 16)** : page « Délibérations » lue, `sans_extrait` (reproduction interdite sans autorisation).
+   **Fait (demande n° 16)** : page « Délibérations » lue, `sans_extrait` (reproduction interdite sans autorisation).
+
+Demandes de l'appli (`auborddulit/mairie-poppins`, `docs/demandes-flux-conflent.md`) :
+- **Demande A** (demande n° 17) : rubrique, type, commune et dates écrits dans chaque entrée (voir « Rangement »).
+- **Demande B** (catalogue `catalogue.json` des flux) : seulement si la personne la valide.
 
 ## Voir une page
 
@@ -118,8 +122,17 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   - États d'une page : `ok`, `rien` (la page a répondu et n'a rien à dire ; pas une panne, voir
     `tableau.SANS_PANNE`), `vide` (aucune entrée, ou forme inattendue : le lecteur lève `ValueError`),
     `injoignable`, `interdit` (robots.txt), `cle` (clé absente, ou refusée : erreur 401/403).
+- Rangement (`fabrique.py`, `ranger`, appelée par `ecrire_flux`) : chaque entrée reçoit, après son `<category>` sans
+  `domain` (toujours le premier : `precedent` relit celui-là), `<category domain="rubrique">` (annonces, agenda,
+  documents, alertes), `domain="type"` (conseil, deliberations, arretes, bulletins, autres ; documents et séance du
+  conseil dans l'agenda) et `domain="commune"` (code INSEE : clé `insee` de la source, ou `COMMUNES` d'après le
+  `lieu` de l'office de tourisme). La table `RANGEMENT` ramène la catégorie du site à ces mots ; une catégorie
+  inconnue fait un avertissement dans le journal et se range d'après le titre (`type_du_titre`). Agenda :
+  `ev:startdate`/`ev:enddate`/`ev:location` (clés `date_evenement`, `date_fin`, `lieu`). Documents : `dc:date`
+  (clé `date_document`, sinon `date_evenement`, sinon `date_du_titre`). Pas de balise vide ; `pubDate` inchangée.
+  `precedent` relit aussi ces balises (clés `debut`, `date_fin`, `lieu`, `date_document`) pour les assembleurs.
 - `lecteurs.py` : un lecteur par forme de page, qui rend une liste d'entrées (dict : guid, titre, lien,
-  extrait, date_evenement, pdfs, categorie). Le guid doit rester stable d'une lecture à l'autre : c'est lui
+  extrait, date_evenement, pdfs, categorie ; facultatives : date_fin, lieu, date_document). Le guid doit rester stable d'une lecture à l'autre : c'est lui
   qui garde la date de première parution.
 - `tableau.py` : `etat.json`, `tableau.html` et une page de détail par page lue.
 - `outils/ticket.py` : ouvre, met à jour ou ferme le ticket « Flux en panne » (label `panne`).

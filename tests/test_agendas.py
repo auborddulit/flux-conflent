@@ -52,12 +52,14 @@ class Parc(unittest.TestCase):
         e = lecteurs.pnr_agenda(PNR_PAGE, PNR)
         self.assertEqual([x["titre"] for x in e], ["Balade des étoiles", "Atelier pain"])
         self.assertEqual(e[0]["guid"], "parc-pyrenees-catalanes-agenda-101")
-        self.assertEqual(e[0]["extrait"], "Du 15/12/2026 au 15/01/2027. Une sortie inventée pour l'essai, au clair de lune.")
-        self.assertIsNone(e[0]["date_evenement"])
+        self.assertEqual(e[0]["extrait"], "Une sortie inventée pour l'essai, au clair de lune.")
+        self.assertEqual(e[0]["date_evenement"], dt.date(2026, 12, 15))
+        self.assertEqual(e[0]["date_fin"], dt.date(2027, 1, 15))
         self.assertEqual(e[0]["categorie"], "Agenda · Biodiversité, Grand Public")
         self.assertEqual(e[1]["lien"], "https://www.parc-pyrenees-catalanes.fr/agenda/atelier-pain")
         self.assertEqual(e[1]["date_evenement"], dt.date(2026, 12, 20))
         self.assertEqual(e[1]["extrait"], "Un atelier inventé.")
+        self.assertIsNone(e[1]["date_fin"])
 
     def test_agenda_vide_ou_change(self):
         self.assertEqual(lecteurs.pnr_agenda('<li class="sf-field-post-meta-event_date"></li>', PNR), [])
@@ -79,6 +81,7 @@ class OfficeDeTourisme(unittest.TestCase):
         self.assertEqual(e[0]["date_evenement"], dt.date(2026, 12, 18))  # son premier jour dans la liste
         self.assertEqual(e[2]["lien"], "https://www.tourisme-canigo.com/agenda/marche-invente-fmalar066v52cccc/")
         self.assertEqual(e[1]["extrait"], "")
+        self.assertEqual(e[1]["lieu"], "VINCA")
 
     def test_forme_changee(self):
         with self.assertRaises(ValueError):

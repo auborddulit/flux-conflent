@@ -74,6 +74,21 @@ Ces sites ont déjà un vrai flux RSS : la fabrique ne le refait pas, il suffit 
 - Une page qui répond mais n'a rien à dire (tout est vert, hors saison) est « Rien à signaler » au tableau de bord : ce n'est pas une panne.
 - Si une page ne donne plus rien (le site a changé, la clé a expiré…), le flux précédent reste en ligne, le ticket « Flux en panne » s'ouvre tout seul et le [tableau de bord](https://auborddulit.github.io/flux-conflent/tableau.html) le montre. Le ticket se ferme quand tout repart.
 
+### Ce que dit chaque entrée, en plus du titre
+
+Des balises facultatives, avec des mots fixes, pour que l'appli Mairie Poppins n'ait pas à deviner. Un lecteur RSS qui ne les connaît pas les ignore.
+
+| Balise | Valeurs | Quand |
+|---|---|---|
+| `<category>` (sans `domain`) | la catégorie du site (« Procès-verbaux », « Agenda »…) | toujours, en premier |
+| `<category domain="rubrique">` | `annonces`, `agenda`, `documents` ou `alertes` | toujours |
+| `<category domain="type">` | `conseil`, `deliberations`, `arretes`, `bulletins` ou `autres` | pour les documents, et pour une séance du conseil dans l'agenda |
+| `<category domain="commune">` | le code INSEE de la commune (5 chiffres) | pour un flux de commune ; pour l'office de tourisme, quand le lieu est une commune connue |
+| `<ev:startdate>`, `<ev:enddate>`, `<ev:location>` | `AAAA-MM-JJ` ; le lieu | pour l'agenda, quand la page les donne (module « événement » du RSS) |
+| `<dc:date>` | `AAAA-MM-JJ` ou `AAAA-MM` | pour un document, la date de la séance ou de l'acte quand on la connaît (Dublin Core) |
+
+La `pubDate` reste la date où la fabrique a vu l'entrée la première fois. Une catégorie que la fabrique ne connaît pas est signalée dans le journal de la fabrication (« catégorie inconnue »).
+
 ## Sources et licences
 
 - **Vigilance météo** : données de Météo-France (API « Bulletin Vigilance », [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf)). Chaque entrée cite Météo-France et l'heure du bulletin, et renvoie à [vigilance.meteofrance.fr](https://vigilance.meteofrance.fr/fr/pyrenees-orientales). La clé de l'API est rangée dans les secrets du dépôt (`METEO_FRANCE_CLE`) et n'apparaît nulle part ailleurs. Elle se renouvelle sur [portail-api.meteofrance.fr](https://portail-api.meteofrance.fr/web/fr/) (Mes API → Générer Token).

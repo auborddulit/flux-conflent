@@ -17,8 +17,10 @@ import email.utils
 import html
 import http.client
 import os
+import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import urllib.robotparser
@@ -34,14 +36,19 @@ UA = f"flux-conflent/{VERSION} (+https://github.com/auborddulit/flux-conflent)"
 ADRESSE_PUBLIQUE = os.environ.get("ADRESSE_PUBLIQUE", "https://auborddulit.github.io/flux-conflent").rstrip("/")
 MEDIA = "http://search.yahoo.com/mrss/"
 ATOM = "http://www.w3.org/2005/Atom"
+EV = "http://purl.org/rss/1.0/modules/event/"  # module « événement » du RSS (mod_event)
+DC = "http://purl.org/dc/elements/1.1/"  # Dublin Core
 ET.register_namespace("media", MEDIA)
 ET.register_namespace("atom", ATOM)
+ET.register_namespace("ev", EV)
+ET.register_namespace("dc", DC)
 
 TITRES_CORNEILLA = ("h1", "h2", "h3", "h4", "h5")  # ses séances sont sous des h5
 
 SOURCES = [
     {
         "id": "fillols",
+        "insee": "66078",
         "nom": "Mairie de Fillols",
         "site": "https://www.fillols.fr/",
         "description": "Calendrier et actualités de fillols.fr (non officiel).",
@@ -52,6 +59,7 @@ SOURCES = [
     },
     {
         "id": "fillols-documents",
+        "insee": "66078",
         "nom": "Mairie de Fillols · documents",
         "site": "https://www.fillols.fr/",
         "description": "PDF publiés sur fillols.fr : comptes rendus, arrêtés, La Fulla (non officiel).",
@@ -65,6 +73,7 @@ SOURCES = [
     },
     {
         "id": "prades",
+        "insee": "66149",
         "nom": "Mairie de Prades",
         "site": "https://www.prades.com/",
         "description": "Titres des articles « L'info » de prades.com, sans extrait (non officiel).",
@@ -73,6 +82,7 @@ SOURCES = [
     },
     {
         "id": "marquixanes-documents",
+        "insee": "66103",
         "nom": "Mairie de Marquixanes · comptes rendus",
         "site": "https://marquixanes.fr/",
         "description": "Comptes rendus du conseil municipal publiés en PDF sur marquixanes.fr (non officiel).",
@@ -81,6 +91,7 @@ SOURCES = [
     },
     {
         "id": "ria-sirach-documents",
+        "insee": "66161",
         "nom": "Mairie de Ria-Sirach · bulletins",
         "site": "https://riasirach.fr/",
         "description": "Bulletins municipaux publiés en PDF sur riasirach.fr (non officiel).",
@@ -88,6 +99,7 @@ SOURCES = [
     },
     {
         "id": "fuilla-documents",
+        "insee": "66085",
         "nom": "Mairie de Fuilla · documents",
         "site": "https://www.fuilla.fr/",
         "description": "PDF publiés sur fuilla.fr : délibérations, procès-verbaux, arrêtés, bulletin « Fuilla infos » "
@@ -103,6 +115,7 @@ SOURCES = [
     },
     {
         "id": "corneilla-de-conflent",
+        "insee": "66057",
         "nom": "Mairie de Corneilla-de-Conflent",
         "site": "https://corneilladeconflent.fr/",
         "description": "Titres des actualités « A la une » de corneilladeconflent.fr, sans extrait (non officiel).",
@@ -111,6 +124,7 @@ SOURCES = [
     },
     {
         "id": "corneilla-de-conflent-documents",
+        "insee": "66057",
         "nom": "Mairie de Corneilla-de-Conflent · documents",
         "site": "https://corneilladeconflent.fr/",
         "description": "PDF publiés sur corneilladeconflent.fr : délibérations, procès-verbaux, arrêtés, "
@@ -127,6 +141,7 @@ SOURCES = [
     },
     {
         "id": "joch",
+        "insee": "66089",
         "nom": "Mairie de Joch",
         "site": "https://www.joch.fr/",
         "description": "Les nouvelles de la page « Actus » de joch.fr, une entrée par nouvelle (non officiel).",
@@ -134,6 +149,7 @@ SOURCES = [
     },
     {
         "id": "joch-documents",
+        "insee": "66089",
         "nom": "Mairie de Joch · délibérations",
         "site": "https://www.joch.fr/",
         "description": "Délibérations et comptes rendus du conseil municipal publiés en PDF sur joch.fr (non officiel).",
@@ -142,6 +158,7 @@ SOURCES = [
     },
     {
         "id": "codalet-documents",
+        "insee": "66052",
         "nom": "Mairie de Codalet · bulletin",
         "site": "https://codalet.fr/",
         "description": "Le bulletin « Codalet Infos » en PDF, tel qu'il paraît sur l'accueil de codalet.fr (non officiel).",
@@ -150,6 +167,7 @@ SOURCES = [
     },
     {
         "id": "villefranche-de-conflent-documents",
+        "insee": "66223",
         "nom": "Mairie de Villefranche-de-Conflent · documents",
         "site": "https://villefranchedeconflent.fr/",
         "description": "Les PDF publiés par villefranchedeconflent.fr : procès-verbaux, délibérations, arrêtés et "
@@ -167,6 +185,7 @@ SOURCES = [
     },
     {
         "id": "nyer",
+        "insee": "66123",
         "nom": "Mairie de Nyer",
         "site": "https://www.mairie-nyer.com/",
         "description": "Les actualités et les procès-verbaux du conseil municipal de mairie-nyer.com : titre et lien "
@@ -180,6 +199,7 @@ SOURCES = [
     },
     {
         "id": "arboussols",
+        "insee": "66007",
         "nom": "Mairie d'Arboussols",
         "site": "https://arboussols.fr/fr/",
         "description": "Les actualités, les comptes rendus (délibérations, arrêtés, procès-verbaux) et la gazette "
@@ -195,6 +215,7 @@ SOURCES = [
     },
     {
         "id": "campome-documents",
+        "insee": "66034",
         "nom": "Mairie de Campôme · documents",
         "site": "https://campome.com/",
         "description": "Les PDF publiés par campome.com : délibérations du conseil municipal, arrêtés, gazette "
@@ -210,6 +231,7 @@ SOURCES = [
     },
     {
         "id": "baillestavy",
+        "insee": "66013",
         "nom": "Mairie de Baillestavy",
         "site": "https://www.baillestavy.fr/",
         "description": "Les procès-verbaux du conseil municipal de baillestavy.fr, à mesure qu'ils paraissent (non officiel).",
@@ -222,6 +244,7 @@ SOURCES = [
     },
     {
         "id": "py-documents",
+        "insee": "66155",
         "nom": "Mairie de Py · conseil municipal",
         "site": "http://mairiedepy.free.fr/",
         "description": "Les comptes rendus et les convocations du conseil municipal publiés en PDF sur "
@@ -235,6 +258,7 @@ SOURCES = [
     },
     {
         "id": "nohedes-documents",
+        "insee": "66122",
         "nom": "Mairie de Nohèdes · documents",
         "site": "https://www.nohedes.fr/",
         "description": "Les PDF publiés par nohedes.fr : arrêtés, affichage, délibérations (non officiel).",
@@ -247,6 +271,7 @@ SOURCES = [
     },
     {
         "id": "oreilla-documents",
+        "insee": "66128",
         "nom": "Mairie d'Oreilla · documents",
         "site": "https://www.commune-oreilla.fr/",
         "description": "Les PDF publiés par commune-oreilla.fr : bulletins municipaux, convocations et "
@@ -440,9 +465,125 @@ def precedent(source_id: str) -> tuple[str | None, dict[str, str], list[dict]]:
                 "guid": g, "titre": item.findtext("title") or "", "lien": item.findtext("link") or "",
                 "extrait": item.findtext("description") or "", "date_evenement": None,
                 "pdfs": [m.get("url") for m in item.iter(f"{{{MEDIA}}}content") if m.get("url")],
-                "categorie": item.findtext("category") or "",
+                "categorie": next((c.text or "" for c in item.findall("category") if c.get("domain") is None), ""),
             })
+            ancienne = anciennes[-1]
+            for cle, balise in (("debut", f"{{{EV}}}startdate"), ("date_fin", f"{{{EV}}}enddate"),
+                                ("lieu", f"{{{EV}}}location"), ("date_document", f"{{{DC}}}date")):
+                if item.findtext(balise):
+                    ancienne[cle] = item.findtext(balise)
     return texte, dates, anciennes
+
+
+# ------------------------------------------------------------- rangement
+# Mots fixes que lit l'appli Mairie Poppins (demande A de mairie-poppins, docs/demandes-flux-conflent.md).
+COMMUNES = {  # codes INSEE relevés le 18/12/2026 dans l'annuaire du service public
+    "Arboussols": "66007", "Baillestavy": "66013", "Campôme": "66034", "Catllar": "66045", "Codalet": "66052",
+    "Corneilla-de-Conflent": "66057", "Fillols": "66078", "Fuilla": "66085", "Joch": "66089",
+    "Marquixanes": "66103", "Nohèdes": "66122", "Nyer": "66123", "Oreilla": "66128", "Prades": "66149",
+    "Py": "66155", "Ria-Sirach": "66161", "Villefranche-de-Conflent": "66223",
+}
+
+
+def simple(texte: str) -> str:
+    """Minuscules, sans accents, apostrophes droites, tirets et espaces simplifiés."""
+    texte = unicodedata.normalize("NFKD", texte.replace("’", "'"))
+    texte = "".join(c for c in texte if not unicodedata.combining(c)).lower()
+    return " ".join(texte.split())
+
+
+COMMUNES_SIMPLES = {simple(nom).replace("-", " "): (nom, code) for nom, code in COMMUNES.items()}
+
+# catégorie écrite par le lecteur (passée par simple()) → (rubrique, type) ; type « titre » : d'après le titre
+RANGEMENT = {
+    "actualites": ("annonces", None), "l'info": ("annonces", None), "a la une": ("annonces", None),
+    "communiques de presse": ("annonces", None), "secheresse": ("annonces", None),
+    "comptes rendus": ("documents", "conseil"), "comptes rendus du conseil": ("documents", "conseil"),
+    "comptes rendus du conseil municipal": ("documents", "conseil"), "conseils municipaux": ("documents", "conseil"),
+    "proces-verbaux": ("documents", "conseil"), "convocations": ("documents", "conseil"),
+    "ordres du jour": ("documents", "conseil"),
+    "deliberations": ("documents", "deliberations"),
+    "deliberations du conseil communautaire": ("documents", "deliberations"),
+    "arretes": ("documents", "arretes"), "decisions du maire": ("documents", "arretes"),
+    "documents officiels et arretes": ("documents", "arretes"),
+    "recueil des actes administratifs": ("documents", "arretes"),
+    "la fulla": ("documents", "bulletins"), "la gazette": ("documents", "bulletins"),
+    "gazette": ("documents", "bulletins"), "codalet infos": ("documents", "bulletins"),
+    "fuilla infos": ("documents", "bulletins"), "bulletin municipal": ("documents", "bulletins"),
+    "affichage": ("documents", "titre"), "documents": ("documents", "titre"),
+    "vigilance meteo": ("alertes", None), "vigilance crues": ("alertes", None),
+    "hauteur d'eau": ("alertes", None), "feux de foret": ("alertes", None),
+}
+TYPES_DU_TITRE = [  # dans cet ordre : « Délibération du conseil municipal » est une délibération
+    (re.compile(r"deliberation"), "deliberations"),
+    (re.compile(r"arrete|decision"), "arretes"),
+    (re.compile(r"conseil municipal|comptes? rendus?|proces[\s-]*verba|convocation|ordres? du jour"), "conseil"),
+    (re.compile(r"bulletin|gazette|journal"), "bulletins"),
+]
+_inconnues: set[tuple[str, str]] = set()  # (source, catégorie) déjà signalées dans le journal
+
+
+def type_du_titre(titre: str) -> str | None:
+    t = simple(titre)
+    return next((nom for motif, nom in TYPES_DU_TITRE if motif.search(t)), None)
+
+
+def ranger(source: dict, e: dict) -> tuple[str, str | None]:
+    """(rubrique, type) d'une entrée, d'après sa catégorie (et son titre quand la catégorie ne suffit pas)."""
+    cat, titre = simple(e.get("categorie") or ""), e.get("titre") or ""
+    if cat.startswith("agenda"):
+        return "agenda", None
+    if cat == "calendrier":
+        return "agenda", ("conseil" if simple(titre).startswith("conseil municipal") else None)
+    if cat in RANGEMENT:
+        rubrique, sorte = RANGEMENT[cat]
+        return rubrique, ((type_du_titre(titre) or "autres") if sorte == "titre" else sorte)
+    if (source["id"], cat) not in _inconnues:  # à ajouter à RANGEMENT
+        _inconnues.add((source["id"], cat))
+        print(f"::warning::{source['nom']} — catégorie inconnue « {e.get('categorie')} » : rangée d'après le titre")
+    if source["id"].endswith(("-documents", "-actes")):
+        return "documents", type_du_titre(titre) or "autres"
+    return "annonces", None
+
+
+def commune_du_lieu(lieu: str) -> tuple[str, str] | None:
+    """(nom, code INSEE) quand le lieu est exactement une commune de COMMUNES."""
+    return COMMUNES_SIMPLES.get(simple(lieu).replace("-", " "))
+
+
+MOIS_SIMPLES = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre",
+                "novembre", "decembre"]
+_MOIS = "|".join(MOIS_SIMPLES)
+DATES_DU_TITRE = [
+    (re.compile(r"(?<!\d)(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?!\d)"), "jma"),
+    (re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)"), "amj"),
+    (re.compile(rf"(?<!\d)(\d{{1,2}})(?:er)?\s+({_MOIS})\s+(\d{{4}})(?!\d)"), "jMa"),
+    (re.compile(rf"\b({_MOIS})\s+(\d{{4}})(?!\d)"), "Ma"),
+]
+
+
+def date_du_titre(titre: str) -> str | None:
+    """« … du 03/06/2021 » → 2021-06-03 ; « 17 décembre 2026 » → 2026-12-17 ; « juin 2025 » → 2025-06."""
+    t = simple(titre)
+    for motif, forme in DATES_DU_TITRE:
+        m = motif.search(t)
+        if not m:
+            continue
+        try:
+            if forme == "jma":
+                return dt.date(int(m[3]), int(m[2]), int(m[1])).isoformat()
+            if forme == "amj":
+                return dt.date(int(m[1]), int(m[2]), int(m[3])).isoformat()
+            if forme == "jMa":
+                return dt.date(int(m[3]), MOIS_SIMPLES.index(m[2]) + 1, int(m[1])).isoformat()
+            return f"{int(m[2]):04d}-{MOIS_SIMPLES.index(m[1]) + 1:02d}"
+        except ValueError:
+            continue
+    return None
+
+
+def _iso(valeur) -> str | None:
+    return valeur.isoformat() if hasattr(valeur, "isoformat") else (valeur or None)
 
 
 # -------------------------------------------------------------------- flux
@@ -463,12 +604,37 @@ def ecrire_flux(source: dict, entrees: list[dict], dates: dict[str, str], mainte
         ET.SubElement(item, "link").text = e["lien"]
         ET.SubElement(item, "guid", {"isPermaLink": "false"}).text = e["guid"]
         ET.SubElement(item, "pubDate").text = dates.get(e["guid"]) or email.utils.format_datetime(maintenant)
-        ET.SubElement(item, "category").text = e["categorie"]
+        ET.SubElement(item, "category").text = e["categorie"]  # toujours le premier, sans domain
+        rubrique, sorte = ranger(source, e)
+        ET.SubElement(item, "category", {"domain": "rubrique"}).text = rubrique
+        if sorte:
+            ET.SubElement(item, "category", {"domain": "type"}).text = sorte
+        lieu = e.get("lieu")
+        commune = commune_du_lieu(lieu) if lieu else None
+        insee = commune[1] if commune else source.get("insee")
+        if insee:
+            ET.SubElement(item, "category", {"domain": "commune"}).text = insee
         texte = "" if source.get("sans_extrait") else e["extrait"]
-        if e["date_evenement"]:
-            texte = f"Le {e['date_evenement'].strftime('%d/%m/%Y')}. {texte}".strip()
+        debut, fin = e["date_evenement"], e.get("date_fin")
+        if debut:
+            quand = (f"Du {debut:%d/%m/%Y} au {fin:%d/%m/%Y}" if hasattr(fin, "strftime") and fin != debut
+                     else f"Le {debut:%d/%m/%Y}")
+            texte = f"{quand}. {texte}".strip()
         if texte:
             ET.SubElement(item, "description").text = texte
+        if rubrique == "agenda":
+            debut_iso = _iso(debut) or e.get("debut")  # « debut » : relu dans le flux publié
+            fin_iso = _iso(fin)
+            if debut_iso:
+                ET.SubElement(item, f"{{{EV}}}startdate").text = debut_iso
+            if fin_iso and fin_iso != debut_iso:
+                ET.SubElement(item, f"{{{EV}}}enddate").text = fin_iso
+            if lieu:
+                ET.SubElement(item, f"{{{EV}}}location").text = commune[0] if commune else lieu
+        elif rubrique == "documents":
+            quand_doc = e.get("date_document") or _iso(debut) or date_du_titre(e["titre"])
+            if quand_doc:
+                ET.SubElement(item, f"{{{DC}}}date").text = quand_doc
         for pdf in e["pdfs"]:
             ET.SubElement(item, f"{{{MEDIA}}}content", {"url": pdf, "type": "application/pdf", "medium": "document"})
     ET.indent(rss)
