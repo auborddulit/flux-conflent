@@ -83,7 +83,7 @@ def relever(url):
         return
     if "html" not in genre:
         # Fichier texte, XML ou JSON : affiché tel quel
-        print(html[:20000])
+        print(html[:300000])
         return
     p = Plan()
     p.feed(html)
