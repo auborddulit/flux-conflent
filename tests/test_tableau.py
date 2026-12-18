@@ -73,6 +73,15 @@ class Textes(unittest.TestCase):
         en_panne = tableau.etat_suivant(etat, [page("crues-tet-2", "injoignable")], MAINTENANT)
         self.assertEqual(en_panne["pages"][0]["resume"], "0,38 m le 18/12 à 15 h 15")
 
+    def test_rien_a_signaler_n_est_pas_une_panne(self):
+        etat = tableau.etat_suivant({}, [page("vigilance-66-1", "rien"), page("fillols-1")], MAINTENANT)
+        self.assertTrue(etat["fabrications"][-1]["ok"])
+        html = tableau.page_principale(etat, MAINTENANT)
+        self.assertIn("Tout va bien", html)
+        self.assertIn("Rien à signaler", html)
+        self.assertIn("rien à signaler pour l'instant", html)
+        self.assertIn("Rien à signaler", tableau.page_detail(etat["pages"][0], MAINTENANT))
+
 
 if __name__ == "__main__":
     unittest.main()

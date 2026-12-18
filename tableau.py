@@ -12,8 +12,11 @@ CRENEAUX_UTC = [(6, 47), (10, 47), (16, 47), (19, 47)]  # les mêmes que dans fa
 DEPOT = "https://github.com/auborddulit/flux-conflent"
 HISTORIQUE = 8
 NOUVEAUTES = 5
-ETATS = {"ok": "OK", "vide": "Vide", "injoignable": "Injoignable", "interdit": "Interdit", "cle": "Clé"}
+ETATS = {"ok": "OK", "rien": "Rien à signaler", "vide": "Vide", "injoignable": "Injoignable",
+         "interdit": "Interdit", "cle": "Clé"}
+SANS_PANNE = ("ok", "rien")  # « rien » : la page a répondu, et n'a rien à dire (tout est vert, hors saison…)
 EXPLICATIONS = {
+    "rien": "rien à signaler pour l'instant",
     "vide": "aucune entrée · le site a changé ?",
     "injoignable": "le site ne répond pas",
     "interdit": "refusée par le robots.txt du site",
@@ -34,20 +37,20 @@ def etat_suivant(precedent: dict, pages: list[dict], maintenant: dt.datetime) ->
     nouvelles = []
     for p in pages:
         ancienne = anciennes.get(p["id"], {})
-        if p["etat"] == "ok":
+        if p["etat"] in SANS_PANNE:
             entrees = sorted(p["entrees"], key=lambda e: e["vue"], reverse=True)
             lue = maintenant.isoformat()
         else:  # on garde ce qu'on savait, pour le détail
             entrees, lue = ancienne.get("entrees", []), ancienne.get("lue")
         nouvelles.append({
             "id": p["id"], "nom": p["nom"], "url": p["url"], "flux": p["flux"], "etat": p["etat"],
-            "lue": lue, "n": len(entrees) if p["etat"] == "ok" else 0,
-            "resume": p.get("resume") if p["etat"] == "ok" else ancienne.get("resume"),
+            "lue": lue, "n": len(entrees) if p["etat"] in SANS_PANNE else 0,
+            "resume": p.get("resume") if p["etat"] in SANS_PANNE else ancienne.get("resume"),
             "derniere_nouveaute": max((e["vue"] for e in entrees), default=None),
             "entrees": entrees,
         })
     fabrications = precedent.get("fabrications", []) + [
-        {"quand": maintenant.isoformat(), "ok": all(p["etat"] == "ok" for p in pages)}]
+        {"quand": maintenant.isoformat(), "ok": all(p["etat"] in SANS_PANNE for p in pages)}]
     nouveautes = sorted(
         ({"titre": e["titre"], "lien": e["lien"], "source": p["nom"], "vue": e["vue"]}
          for p in nouvelles for e in p["entrees"]),
@@ -148,13 +151,13 @@ def gabarit(titre: str, corps: str) -> str:
 
 
 def page_principale(etat: dict, maintenant: dt.datetime) -> str:
-    pannes = [p for p in etat["pages"] if p["etat"] != "ok"]
+    pannes = [p for p in etat["pages"] if p["etat"] not in SANS_PANNE]
     prochain = heure(prochaine(maintenant).isoformat())
     if pannes:
         titre = f"{len(pannes)} page{'s' if len(pannes) > 1 else ''} à regarder"
         detail = "Le flux précédent reste en ligne pour : " + ", ".join(e(p["nom"]) for p in pannes) + "."
     else:
-        titre, detail = "Tout va bien", "Toutes les pages ont donné des entrées."
+        titre, detail = "Tout va bien", "Toutes les pages ont répondu."
     corps = [
         '<p class="marque"><span>flux-</span><b>conflent</b></p><p class="sous">Tableau de bord · non officiel</p>',
         f'<div class="bilan" role="status">{icone("panne" if pannes else "ok")}<div><strong>{titre}</strong>'
@@ -166,8 +169,10 @@ def page_principale(etat: dict, maintenant: dt.datetime) -> str:
                      f'<div class="info">{e(n["source"])} · {il_y_a(n["vue"], maintenant)}</div></li>')
     corps.append('</ul><h2>Pages lues</h2><ul class="carte">')
     for p in etat["pages"]:
-        ok = p["etat"] == "ok"
-        if not ok:
+        ok = p["etat"] in SANS_PANNE
+        if p["etat"] == "rien" and not p["n"]:
+            info = e(p["resume"]) if p.get("resume") else EXPLICATIONS["rien"]
+        elif not ok:
             info = EXPLICATIONS[p["etat"]]
         elif p.get("resume") and not p["n"]:  # une lecture (couleur, hauteur…) plutôt que des entrées
             info = e(p["resume"])
@@ -195,7 +200,7 @@ def page_principale(etat: dict, maintenant: dt.datetime) -> str:
 
 
 def page_detail(p: dict, maintenant: dt.datetime) -> str:
-    ok = p["etat"] == "ok"
+    ok = p["etat"] in SANS_PANNE
     etat = f'{ETATS[p["etat"]]} · {p["n"]} entrée{"s" if p["n"] > 1 else ""}' if ok else \
         f'{ETATS[p["etat"]]} · {EXPLICATIONS[p["etat"]]}'
     lue = f'Lue {quand(p["lue"], maintenant)}' if p.get("lue") else "Jamais lue avec succès"

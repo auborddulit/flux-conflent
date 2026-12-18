@@ -7,7 +7,7 @@ Variables d'environnement :
   ADRESSE_PUBLIQUE  adresse où les flux sont publiés (pour garder la date de première
                     parution de chaque entrée), par défaut https://auborddulit.github.io/flux-conflent
   GITHUB_OUTPUT     fourni par GitHub Actions : reçoit « echec=1 » si une page n'a rien donné
-  METEO_FRANCE_CLE  clé de l'API Vigilance de Météo-France (secret GitHub, jamais affichée)
+  METEO_FRANCE_CLE  clé des API Vigilance et Météo des forêts de Météo-France (secret GitHub, jamais affichée)
 """
 from __future__ import annotations
 
@@ -74,11 +74,11 @@ SOURCES = [
         "description": "Vigilance Météo-France des Pyrénées-Orientales, aujourd'hui et demain, à partir du jaune "
                        "(non officiel). Source : Météo-France, Licence Ouverte 2.0.",
         "vide_normal": True,  # tout est vert : aucune entrée, ce n'est pas une panne
-        "cle": "METEO_FRANCE_CLE",  # envoyée dans l'en-tête « apikey », jamais affichée
         "pages": [("Vigilance · Pyrénées-Orientales",
                    "https://public-api.meteofrance.fr/public/DPVigilance/v1/cartevigilance/encours",
                    lecteurs.vigilance("66", "Pyrénées-Orientales",
-                                      "https://vigilance.meteofrance.fr/fr/pyrenees-orientales"))],
+                                      "https://vigilance.meteofrance.fr/fr/pyrenees-orientales"),
+                   {"cle": "METEO_FRANCE_CLE", "accepte": "application/json"})],  # envoyée dans l'en-tête « apikey », jamais affichée
     },
     {
         "id": "crues-tet",
@@ -95,6 +95,29 @@ SOURCES = [
              "https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr?code_entite=Y044401001"
              "&grandeur_hydro=H&size=1&sort=desc&fields=code_station,date_obs,resultat_obs",
              lecteurs.hubeau_hauteur("Y044401001", "Marquixanes")),
+        ],
+    },
+    {
+        "id": "feux-66",
+        "nom": "Feux de forêt · Pyrénées-Orientales",
+        "site": "https://www.risque-prevention-incendie.fr/pyrenees-orientales",
+        "description": "Danger de feux de forêt dans les Pyrénées-Orientales (Météo des forêts, à partir de « modéré ») "
+                       "et accès au massif du Conflent (interdictions orange et rouge), en saison (non officiel). "
+                       "Sources : Météo-France, préfecture des Pyrénées-Orientales, Licence Ouverte.",
+        "vide_normal": True,  # hors saison ou danger faible : rien à dire, ce n'est pas une panne
+        "assembler": lecteurs.feux("feux-66", "Pyrénées-Orientales", "Conflent"),
+        "pages": [
+            ("Météo des forêts · Pyrénées-Orientales",
+             "https://public-api.meteofrance.fr/public/DPMeteoForets/v1/carte/departement/encours"
+             "?format=csv&echeance=J1J2&id-departement=66",
+             lecteurs.meteo_forets("66"),
+             {"cle": "METEO_FRANCE_CLE", "absent_normal": True}),  # 404 hors saison
+            ("Accès aux massifs · Conflent aujourd'hui", lecteurs.adresse_massifs("66", 0),
+             lecteurs.massif("663", "Conflent", 0),
+             {"absent_normal": lecteurs.hors_saison_massifs}),  # 404 hors saison ; en saison, c'est une panne
+            ("Accès aux massifs · Conflent demain", lecteurs.adresse_massifs("66", 1),
+             lecteurs.massif("663", "Conflent", 1),
+             {"absent_normal": True}),  # la carte de demain ne paraît qu'entre 17 h et 18 h
         ],
     },
 ]
@@ -195,7 +218,10 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
                 "date_evenement": e["date_evenement"].isoformat() if e["date_evenement"] else None,
                 "vue": (email.utils.parsedate_to_datetime(vue) if vue else maintenant).isoformat()}
 
-    for numero, (nom, url, lecteur) in enumerate(source["pages"]):
+    for numero, (nom, url, lecteur, *reglages) in enumerate(source["pages"]):
+        options = reglages[0] if reglages else {}
+        if callable(url):  # adresse qui dépend du jour (un fichier par jour)
+            url = url(maintenant)
         page = {"id": f"{source['id']}-{numero + 1}", "nom": nom, "url": url,
                 "flux": f"{ADRESSE_PUBLIQUE}/{source['id']}.xml", "etat": "ok", "entrees": []}
         pages.append(page)
@@ -204,17 +230,27 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
             problemes.append(f"{url} : interdit par le robots.txt du site")
             continue
         entetes = {}
-        if source.get("cle"):
-            cle = os.environ.get(source["cle"], "").strip()
+        if options.get("cle"):  # la clé n'est envoyée qu'à la page qui la demande
+            cle = os.environ.get(options["cle"], "").strip()
             if not cle:
                 page["etat"] = "cle"
-                problemes.append(f"{url} : la clé {source['cle']} manque dans les secrets GitHub")
+                problemes.append(f"{url} : la clé {options['cle']} manque dans les secrets GitHub")
                 continue
-            entetes = {"apikey": cle, "Accept": "application/json"}
+            entetes = {"apikey": cle}
+        if options.get("accepte"):
+            entetes["Accept"] = options["accepte"]
+        absent_normal = options.get("absent_normal", False)
+        if callable(absent_normal):
+            absent_normal = absent_normal(maintenant)
         try:
             trouvees = lecteur(lire(url, entetes), url)
         except urllib.error.HTTPError as err:  # le message ne contient jamais la clé
-            if source.get("cle") and err.code in (401, 403):
+            if err.code == 404 and absent_normal:  # hors saison, ou pas encore paru
+                page["etat"], page["resume"] = "rien", "pas de fichier en ce moment (hors saison, ou pas encore paru)"
+                print(f"  {url} : rien à signaler, {page['resume']}")
+                lectures.append([])
+                continue
+            if options.get("cle") and err.code in (401, 403):
                 page["etat"] = "cle"
                 problemes.append(f"{url} : clé refusée ou expirée (erreur {err.code})")
             else:
@@ -229,9 +265,12 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
             page["etat"] = "vide"
             problemes.append(f"{url} : la page n'a plus la forme attendue ({err})")
             continue
-        if not trouvees and not source.get("vide_normal"):
-            page["etat"] = "vide"
-            problemes.append(f"{url} : la page ne donne plus aucune entrée (le site a peut-être changé)")
+        if not trouvees:
+            if source.get("vide_normal"):
+                page["etat"] = "rien"
+            else:
+                page["etat"] = "vide"
+                problemes.append(f"{url} : la page ne donne plus aucune entrée (le site a peut-être changé)")
         print(f"  {url} : {len(trouvees)} entrée(s)")
         for e in trouvees:
             quand = f"{e['date_evenement']:%d/%m/%Y} " if e["date_evenement"] else ""
@@ -291,7 +330,7 @@ def main() -> int:
         if texte:
             (sortie / f"{source['id']}.xml").write_text(texte, encoding="utf-8")
             print(f"  → {source['id']}.xml" + (" (flux précédent gardé)" if problemes else ""))
-    en_panne = [p for p in toutes_pages if p["etat"] != "ok"]
+    en_panne = [p for p in toutes_pages if p["etat"] not in tableau.SANS_PANNE]
     (sortie / "index.html").write_text(page_index(SOURCES), encoding="utf-8")
     etat = tableau.etat_suivant(tableau.etat_precedent(ADRESSE_PUBLIQUE, lire), toutes_pages, maintenant)
     tableau.ecrire(sortie, etat, maintenant)

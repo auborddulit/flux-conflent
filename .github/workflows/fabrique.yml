@@ -37,7 +37,7 @@ jobs:
       - name: Fabriquer les flux
         id: flux
         env:
-          # Clé de l'API Vigilance de Météo-France, rangée dans les secrets du dépôt (jamais dans le code)
+          # Clé des API Vigilance et Météo des forêts de Météo-France, rangée dans les secrets du dépôt (jamais dans le code)
           METEO_FRANCE_CLE: ${{ secrets.METEO_FRANCE_CLE }}
         run: python fabrique.py --sortie public
       - name: Préparer la publication

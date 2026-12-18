@@ -39,7 +39,10 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
 ## Le plan (une demande de fusion par étape ; attendre la fusion avant la suivante)
 
 1. Vigilance Météo-France des Pyrénées-Orientales → `vigilance-66.xml`. **Fait** (demande n° 4).
-2. Crues de la Têt → `crues-tet.xml` : vigilance Vigicrues du tronçon et hauteur Hub'Eau.
+1 bis. Feux de forêt → `feux-66.xml` : Météo des forêts (danger de feux du département, demain et après-demain,
+   à partir de « modéré ») et accès au massif du Conflent (orange et rouge). La personne a écarté les pages de la
+   préfecture (circulation dans les massifs, emploi du feu) le 18/12/2026. État « rien à signaler » hors saison.
+2. Crues de la Têt → `crues-tet.xml` : vigilance Vigicrues du tronçon et hauteur Hub'Eau. **Fait** (demande n° 5).
 3. Les autres communes de la CC Conflent Canigó qui ont un site : d'abord chercher un vrai flux RSS
    (WordPress `/feed/`, Wix `/blog-feed.xml`, Jimdo…) ; s'il existe, ne rien fabriquer et le noter dans le
    README (partie « Flux d'origine ») ; sinon le fabriquer en respectant ses mentions légales. Les plus
@@ -68,21 +71,28 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 
 - `fabrique.py` : `SOURCES` (une source = un flux `<id>.xml`, avec une ou plusieurs pages), lecture réseau,
   écriture du RSS, sortie `echec`/`pannes` pour le ticket.
+  - Une page : `(nom, adresse, lecteur)` ou `(nom, adresse, lecteur, réglages)`. L'adresse peut être une
+    fonction `(maintenant) -> adresse` (un fichier par jour). Réglages : `cle` (nom de la variable
+    d'environnement qui contient une clé, envoyée dans l'en-tête `apikey` **à cette page seulement**), `accepte`
+    (en-tête `Accept`), `absent_normal` (une erreur 404 veut dire « rien à signaler » ; `True` ou une fonction
+    `(maintenant) -> bool`, par exemple « hors saison »).
   - Options d'une source : `sans_extrait` (pas de description), `vide_normal` (aucune entrée n'est pas une
-    panne), `cle` (nom de la variable d'environnement qui contient une clé, envoyée dans l'en-tête `apikey`),
-    `assembler` (fonction `(lectures, anciennes, maintenant) -> entrées` : les lecteurs rendent alors des
+    panne : la page est « rien à signaler »), `assembler` (fonction `(lectures, anciennes, maintenant) -> entrées` : les lecteurs rendent alors des
     *lectures* — une couleur, une hauteur — et l'assembleur en fait les entrées du flux, en s'appuyant sur
     les entrées du flux publié la fois d'avant, pour garder un historique).
   - Une page d'une source avec `assembler` a un `resume` (le titre de sa lecture) que le tableau de bord
     affiche à la place du nombre d'entrées.
-  - États d'une page : `ok`, `vide` (aucune entrée, ou forme inattendue : le lecteur lève `ValueError`),
+  - États d'une page : `ok`, `rien` (la page a répondu et n'a rien à dire ; pas une panne, voir
+    `tableau.SANS_PANNE`), `vide` (aucune entrée, ou forme inattendue : le lecteur lève `ValueError`),
     `injoignable`, `interdit` (robots.txt), `cle` (clé absente, ou refusée : erreur 401/403).
 - `lecteurs.py` : un lecteur par forme de page, qui rend une liste d'entrées (dict : guid, titre, lien,
   extrait, date_evenement, pdfs, categorie). Le guid doit rester stable d'une lecture à l'autre : c'est lui
   qui garde la date de première parution.
 - `tableau.py` : `etat.json`, `tableau.html` et une page de détail par page lue.
 - `outils/ticket.py` : ouvre, met à jour ou ferme le ticket « Flux en panne » (label `panne`).
-- `outils/releve.py` : affiche la structure d'une page dans le journal.
+- `outils/releve.py` : affiche la structure d'une page dans le journal (liens entiers, flux annoncés dans l'en-tête,
+  adresses appelées par les scripts, fichier texte ou JSON tel quel ; une page en erreur n'arrête pas le relevé).
+  Pour essayer une version de la branche : lancer `releve.yml` avec `ref` = la branche.
 
 ## Ce que j'ai appris
 
@@ -136,3 +146,38 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   repart de zéro (et une vigilance en cours redeviendrait une nouvelle entrée).
 - La session Claude joint aussi hubeau.eaufrance.fr, www.vigicrues.gouv.fr et auborddulit.github.io
   (réglage réseau « flux-conflent ») : on peut y vérifier les vraies données et les flux publiés.
+
+### Feux de forêt (`feux-66.xml`)
+
+- **Météo des forêts** : API « DonneesPubliquesMeteoForets » v1 de Météo-France, Licence Ouverte 2.0 (même
+  texte que la vigilance). Fichier lu : `https://public-api.meteofrance.fr/public/DPMeteoForets/v1/carte/departement/encours?format=csv&echeance=J1J2&id-departement=66`.
+  CSV `reference_time;dep_code;niveau_j1;niveau_j2;dep_nom` ; niveaux 1 faible, 2 modéré, 3 élevé, 4 très élevé.
+  J1 = le lendemain de `reference_time` (heure de Paris). Mis à jour vers 17 h, de juin à septembre ; hors saison :
+  404, ou un CSV qui n'a que son en-tête. Quota : 50 requêtes par minute. Page publique :
+  https://meteofrance.com/meteo-des-forets.
+- **La clé de la vigilance ne suffit pas** : un token ne vaut que pour les API auxquelles on était abonné au
+  moment de le générer (FAQ du portail). Il faut s'abonner à « Météo des forêts », puis générer une nouvelle
+  clé (elle vaut pour les deux API) et remplacer le secret `METEO_FRANCE_CLE`.
+- Vérifié le 18/12/2026 avec la nouvelle clé (une seule, pour les deux API) : la vigilance se lit toujours, et
+  Météo des forêts répond 404 hors saison même pour l'accès sélectif (la documentation annonçait un CSV vide) :
+  la page est « rien à signaler ».
+- **Accès aux massifs** : la préfecture des Pyrénées-Orientales (page « 2. Circulation dans les massifs… », mise à
+  jour le 24/06/2025) renvoie à la carte des préfectures du pourtour méditerranéen, faite avec Météo-France et
+  Valabre : https://www.risque-prevention-incendie.fr/pyrenees-orientales. Pas de `robots.txt`, pas de page de
+  mentions légales sur ce site (relevé du 18/12/2026) ; le site de la préfecture est sous licence Etalab 2.0.
+- La carte lit un fichier par jour : `https://www.risque-prevention-incendie.fr/static/66/import_data/AAAAMMJJ.json`
+  (`{"massifs": {"663": [niveau, procédure], …}, "zm": {…}}`), publié entre 17 h et 18 h pour le lendemain, de
+  mi-juin à mi-septembre ; sinon 404. Massifs : 661 Capcir, 662 Cerdagne, **663 Conflent**, 664 Fenouillèdes,
+  665 Aspres, 666 Vallespir, 667 Roussillon, 668 Albères, 669 Corbières (en 2025 : numérotés 1 à 9). Niveaux :
+  0 rien, 1 jaune (modéré, prudence), 2 orange (élevé : véhicules à moteur interdits sur les pistes non revêtues,
+  matériels à étincelles de 6 h à 13 h), 3 rouge (exceptionnel : pistes et sentiers interdits à tous). Le jaune
+  ne fait pas d'entrée (choix de la personne). Il existe aussi un PDF du jour : `/static/66/import_data/AAAAMMJJ.pdf`.
+- Le fichier du jour absent en saison (15/06–15/09) est une panne ; celui de demain absent ne l'est jamais
+  (il paraît à 17 h–18 h).
+- Une entrée = des jours consécutifs au même niveau. Son guid (`feux-66-<danger|massif>-<niveau>-<AAAAMMJJ du
+  premier jour>`) ne change pas ; sa période (« prévu le … » ou « du … au … ») est relue dans l'extrait du flux
+  publié pour l'allonger ou la raccourcir. Une annonce levée avant son premier jour disparaît du flux. Même
+  limite que les crues si le flux publié est illisible.
+- Préfecture, pour plus tard (étape 4) : arrêté sur l'emploi du feu (page « 3. L'emploi du feu », mise à jour le
+  24/11/2025) et plan départemental de protection des forêts contre les incendies (page « 1. Le risque feu de
+  forêt », PDF publiés le 13/11/2026). Pas de flux RSS trouvé sur le site de la préfecture.

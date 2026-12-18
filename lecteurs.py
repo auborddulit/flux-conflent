@@ -5,6 +5,7 @@ pdfs (liste d'adresses), categorie.
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import email.utils
 import hashlib
@@ -370,5 +371,195 @@ def crues(prefixe: str, riviere: str):
         nouvelle = {"guid": guid, "titre": titre, "lien": etat["lien"], "extrait": " ".join(morceaux),
                     "date_evenement": None, "pdfs": [], "categorie": "Vigilance crues"}
         return ([nouvelle] + suite)[:HISTORIQUE_CRUES]
+
+    return assembler
+
+
+# ------------------------------------------------------- Feux de forêt (saison d'été)
+# Météo des forêts (Météo-France, API DonneesPubliquesMeteoForets) : niveau de danger de feux du département
+# pour demain (J1) et après-demain (J2), de juin à septembre. Hors saison, l'API répond 404 ou un CSV vide.
+NIVEAUX_DANGER = {1: "faible", 2: "modéré", 3: "élevé", 4: "très élevé"}
+COULEURS_DANGER = {1: "vert", 2: "jaune", 3: "orange", 4: "rouge"}
+# Carte d'accès aux massifs forestiers des préfectures (risque-prevention-incendie.fr) : un fichier JSON par
+# jour, publié entre 17 h et 18 h pour le lendemain, de mi-juin à mi-septembre. Niveaux d'un massif :
+# 0 rien, 1 jaune (modéré), 2 orange (élevé), 3 rouge (exceptionnel).
+MASSIFS = "https://www.risque-prevention-incendie.fr"
+NIVEAUX_MASSIF = {0: "aucun niveau", 1: "jaune, prudence", 2: "orange, véhicules interdits sur les pistes",
+                  3: "rouge, accès interdit"}
+TITRES_MASSIF = {2: "véhicules interdits sur les pistes", 3: "accès interdit"}
+REGLES_MASSIF = {  # d'après la page de la préfecture « Réglementation applicable relative à la circulation
+    # dans les massifs et l'utilisation de certains matériels à risques »
+    2: "Risque élevé : véhicules à moteur interdits sur les pistes non revêtues du massif (sauf propriétaires "
+       "et ayants droit) ; matériels pouvant faire des étincelles de 6 h à 13 h seulement.",
+    3: "Risque exceptionnel : pistes et sentiers du massif interdits à tous, à pied, à cheval, à vélo ou en "
+       "véhicule (sauf résidents) ; matériels pouvant faire des étincelles interdits.",
+}
+LIEN_METEO_FORETS = "https://meteofrance.com/meteo-des-forets"
+HISTORIQUE_FEUX = 20
+
+
+def _relatif(jour: dt.date, aujourd_hui: dt.date) -> str:
+    """« demain (samedi 18 juillet) », ou « le samedi 18 juillet » plus loin."""
+    mot = {0: "aujourd'hui", 1: "demain", 2: "après-demain"}.get((jour - aujourd_hui).days)
+    return f"{mot} ({_jour(jour)})" if mot else f"le {_jour(jour)}"
+
+
+def meteo_forets(departement: str):
+    """CSV de l'accès sélectif (`reference_time;dep_code;niveau_j1;niveau_j2;dep_nom`) : deux lectures,
+    demain et après-demain. Liste vide si le CSV n'a que son en-tête (hors saison) ; ValueError s'il n'a plus
+    la forme attendue."""
+
+    def lire(texte: str, url: str) -> list[dict]:
+        lignes = [l for l in texte.lstrip("\ufeff").splitlines() if l.strip()]
+        if not lignes or "niveau" not in lignes[0].lower():
+            raise ValueError("ce n'est pas le CSV de Météo des forêts")
+        rangs = list(csv.DictReader(lignes, delimiter=";"))
+        if not rangs:
+            return []
+        try:
+            rang = next(r for r in rangs if r["dep_code"].strip().lstrip("0") == departement.lstrip("0"))
+            reference = _instant(rang["reference_time"].strip())
+            niveaux = [int(rang["niveau_j1"]), int(rang["niveau_j2"])]
+        except StopIteration as err:
+            raise ValueError(f"le département {departement} n'est pas dans le CSV") from err
+        except (KeyError, TypeError, AttributeError, ValueError) as err:
+            raise ValueError(f"forme inattendue ({err!r})") from err
+        if any(n not in NIVEAUX_DANGER for n in niveaux):
+            raise ValueError(f"niveau inconnu ({niveaux})")
+        resume = f"Danger {NIVEAUX_DANGER[niveaux[0]]} demain, {NIVEAUX_DANGER[niveaux[1]]} après-demain"
+        return [{"guid": f"meteo-forets-{departement}-J{i + 1}", "titre": resume, "lien": LIEN_METEO_FORETS,
+                 "extrait": "", "date_evenement": None, "pdfs": [], "categorie": "Feux de forêt",
+                 "serie": "danger", "jour": reference.date() + dt.timedelta(days=i + 1), "niveau": n,
+                 "reference": reference}
+                for i, n in enumerate(niveaux)]
+
+    return lire
+
+
+def adresse_massifs(departement: str, decalage: int):
+    """L'adresse du fichier du jour (decalage 0) ou du lendemain (1), d'après l'heure de Paris."""
+
+    def adresse(maintenant: dt.datetime) -> str:
+        jour = maintenant.astimezone(PARIS).date() + dt.timedelta(days=decalage)
+        return f"{MASSIFS}/static/{departement}/import_data/{jour:%Y%m%d}.json"
+
+    return adresse
+
+
+def hors_saison_massifs(maintenant: dt.datetime) -> bool:
+    """La carte paraît de mi-juin à mi-septembre ; en dehors, l'absence du fichier n'est pas une panne."""
+    jour = maintenant.astimezone(PARIS).date()
+    return not dt.date(jour.year, 6, 15) <= jour <= dt.date(jour.year, 9, 15)
+
+
+def massif(code: str, nom: str, decalage: int):
+    """Le niveau d'un massif dans le fichier du jour (`{"massifs": {"663": [niveau, procédure]}}`) ;
+    en 2025 les massifs étaient numérotés 1 à 9 (« 3 » pour 663)."""
+
+    def lire(texte: str, url: str) -> list[dict]:
+        date = re.search(r"/(\d{8})\.json", url)
+        try:
+            massifs = json.loads(texte)["massifs"]
+            valeur = massifs.get(code, massifs.get(code[-1]))
+            if valeur is None:
+                raise ValueError(f"le massif {code} ({nom}) n'est pas dans le fichier")
+            niveau = int(valeur[0])
+            jour = dt.datetime.strptime(date[1], "%Y%m%d").date()
+        except (KeyError, TypeError, IndexError, AttributeError, json.JSONDecodeError) as err:
+            raise ValueError(f"forme inattendue ({err!r})") from err
+        if niveau not in NIVEAUX_MASSIF:
+            raise ValueError(f"niveau inconnu ({niveau})")
+        quand = "aujourd'hui" if decalage == 0 else "demain"
+        return [{"guid": f"massif-{code}-{jour:%Y%m%d}", "titre": f"{nom} {quand} : {NIVEAUX_MASSIF[niveau]}",
+                 "lien": f"{MASSIFS}/pyrenees-orientales", "extrait": "", "date_evenement": None, "pdfs": [],
+                 "categorie": "Feux de forêt", "serie": "massif", "jour": jour, "niveau": niveau}]
+
+    return lire
+
+
+def _periode(debut: dt.date, fin: dt.date) -> str:
+    return f"le {debut:%d/%m/%Y}" if debut == fin else f"du {debut:%d/%m/%Y} au {fin:%d/%m/%Y}"
+
+
+def _lire_periode(extrait: str) -> tuple[dt.date, dt.date] | None:
+    """Relit dans l'extrait d'une entrée déjà publiée la période qu'elle annonce (« le … » ou « du … au … »)."""
+    m = re.search(r"\b(?:du (\d\d/\d\d/\d{4}) au|le) (\d\d/\d\d/\d{4})", extrait)
+    if not m:
+        return None
+    lire = lambda t: dt.datetime.strptime(t, "%d/%m/%Y").date()  # noqa: E731
+    return lire(m[1] or m[2]), lire(m[2])
+
+
+def feux(prefixe: str, departement: str, nom_massif: str):
+    """Assemble le flux des feux : une entrée quand le niveau change, pour le danger de feux (à partir de
+    « modéré ») et pour le massif (orange et rouge). Tant que le niveau reste le même les jours suivants,
+    l'entrée garde son guid (pas de nouvelle annonce) et seule sa période s'allonge. Les lectures sont
+    celles des pages, dans l'ordre : Météo des forêts, massif aujourd'hui, massif demain (vides hors saison)."""
+
+    seuils = {"danger": 2, "massif": 2}
+
+    def titre(serie: str, niveau: int, jour: dt.date, aujourd_hui: dt.date) -> str:
+        if serie == "danger":
+            return f"Danger de feux : {NIVEAUX_DANGER[niveau]} {_relatif(jour, aujourd_hui)}"
+        return f"Massif du {nom_massif} : {TITRES_MASSIF[niveau]} {_relatif(jour, aujourd_hui)}"
+
+    def extrait(suite: dict) -> str:
+        periode = _periode(suite["debut"], suite["fin"])
+        if suite["serie"] == "danger":
+            ref = suite["reference"]
+            texte = (f"{departement} : danger de feux de forêt {NIVEAUX_DANGER[suite['niveau']]} "
+                     f"({COULEURS_DANGER[suite['niveau']]}), prévu {periode}.")
+            if ref:
+                texte += f" Source : Météo-France, Météo des forêts du {ref:%d/%m/%Y} à {_heure(ref)}."
+            elif suite["entree"]:  # entrée déjà publiée, raccourcie : on garde sa source
+                source = re.search(r" Source : .*$", suite["entree"]["extrait"])
+                texte += source[0] if source else ""
+            return texte
+        return (f"Massif du {nom_massif}, prévu {periode}. {REGLES_MASSIF[suite['niveau']]} "
+                "Seule la zone forestière est concernée. "
+                f"Source : préfecture des {departement}, carte d'accès aux massifs forestiers.")
+
+    def assembler(lectures: list[list[dict]], anciennes: list[dict], maintenant: dt.datetime) -> list[dict]:
+        aujourd_hui = maintenant.astimezone(PARIS).date()
+        suites = []  # une suite = des jours consécutifs au même niveau = une entrée
+        for a in anciennes:
+            m = re.fullmatch(rf"{re.escape(prefixe)}-(danger|massif)-(\d)-(\d{{8}})", a["guid"])
+            periode = _lire_periode(a["extrait"])
+            if m and periode:
+                suites.append({"serie": m[1], "niveau": int(m[2]), "debut": periode[0], "fin": periode[1],
+                               "reference": None, "entree": a, "change": False})
+        for serie in seuils:
+            jours = sorted((l["jour"], l["niveau"], l.get("reference")) for lecture in lectures for l in lecture
+                           if l["serie"] == serie)
+            for jour, niveau, reference in jours:
+                courante = next((s for s in suites if s["serie"] == serie), None)  # la plus récente
+                if courante and courante["fin"] >= jour and (niveau != courante["niveau"] or niveau < seuils[serie]):
+                    courante["fin"] = jour - dt.timedelta(days=1)  # la prévision a changé à partir de ce jour
+                    courante["change"] = True
+                    if courante["fin"] < courante["debut"]:  # annoncée puis levée avant de commencer
+                        suites.remove(courante)
+                    courante = None
+                if niveau < seuils[serie]:
+                    continue
+                if (courante and courante["niveau"] == niveau
+                        and courante["debut"] <= jour <= courante["fin"] + dt.timedelta(days=1)):
+                    if jour > courante["fin"]:
+                        courante["fin"], courante["change"] = jour, True
+                    courante["reference"] = reference or courante["reference"]
+                    continue
+                suites.insert(0, {"serie": serie, "niveau": niveau, "debut": jour, "fin": jour,
+                                  "reference": reference, "entree": None, "change": True,
+                                  "titre": titre(serie, niveau, jour, aujourd_hui)})
+        entrees = []
+        for s in suites:
+            ancienne = s["entree"]
+            entrees.append({
+                "guid": ancienne["guid"] if ancienne else f"{prefixe}-{s['serie']}-{s['niveau']}-{s['debut']:%Y%m%d}",
+                "titre": ancienne["titre"] if ancienne else s["titre"],
+                "lien": LIEN_METEO_FORETS if s["serie"] == "danger" else f"{MASSIFS}/pyrenees-orientales",
+                "extrait": extrait(s) if s["change"] or not ancienne else ancienne["extrait"],
+                "date_evenement": None, "pdfs": [], "categorie": "Feux de forêt",
+            })
+        return entrees[:HISTORIQUE_FEUX]
 
     return assembler
