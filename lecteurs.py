@@ -1104,3 +1104,90 @@ def prefecture_recueils(html: str, url: str) -> list[dict]:
     entrees.sort(key=lambda e: depots[e["lien"]], reverse=True)
     return entrees[:RECUEILS_GARDES]
 
+
+
+# ------------------------------------------------- étape 5 : Parc naturel régional et office de tourisme
+PERIODE_PNR = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+
+
+def pnr_agenda(html: str, url: str) -> list[dict]:
+    """Page « Agenda » du Parc naturel régional des Pyrénées catalanes (WordPress, thème PNRsPress) : des blocs
+    div.type-event#post-<n>, titre h2.entry-title, période « Du 15/12/2026 au 15/01/2027 » dans .entry-meta,
+    thèmes dans span.category, court texte dans .entry-content. Sans formulaire de recherche par date, la page a
+    changé de forme ; avec lui et sans événement, il n'y a simplement rien à l'agenda."""
+    soup = BeautifulSoup(html, "html.parser")
+    if soup.select_one(".sf-field-post-meta-event_date") is None and not soup.select("div.type-event"):
+        raise ValueError("ni formulaire de dates, ni événement")
+    entrees = []
+    for bloc in soup.select("div.type-event[id^=post-]"):
+        a = bloc.select_one(".entry-title a[href]")
+        if a is None:
+            continue
+        titre = propre(a.get_text(" "))
+        meta = bloc.select_one(".entry-meta time")
+        periode = propre(meta.get_text(" ")) if meta else ""
+        themes = [propre(t.get_text(" ")) for t in bloc.select(".entry-meta .category a")]
+        texte = bloc.select_one(".entry-content")
+        morceaux = [periode + "." if periode else "", extrait(texte.get_text(" ")) if texte else ""]
+        jours = PERIODE_PNR.findall(periode)
+        try:
+            date = dt.date(int(jours[0][2]), int(jours[0][1]), int(jours[0][0])) if len(jours) == 1 else None
+        except ValueError:
+            date = None
+        entrees.append({
+            "guid": f"parc-pyrenees-catalanes-agenda-{bloc['id'][5:]}",
+            "titre": titre,
+            "lien": adresse(url, a["href"]),
+            # une seule date : elle va dans date_evenement (« Le … ») ; une période reste écrite en entier
+            "extrait": " ".join(m for m in ([morceaux[1]] if date else morceaux) if m),
+            "date_evenement": date,
+            "pdfs": pdfs_de(bloc, url),
+            "categorie": "Agenda" + (f" · {', '.join(themes)}" if themes else ""),
+        })
+    return entrees
+
+
+TOURISME_CANIGO = "https://www.tourisme-canigo.com/esprit-festif/tout-lagenda/"
+
+
+def adresse_agenda_canigo(page: int) -> str:
+    return TOURISME_CANIGO if page == 1 else f"{TOURISME_CANIGO}page/{page}/"
+
+
+def tourisme_canigo_agenda(html: str, url: str) -> list[dict]:
+    """« Tout l'agenda » de l'office de tourisme Conflent Canigó : un bloc par jour (time.day-date), puis des
+    cartes a.card-agenda avec le titre (span.title-card), la commune (span.location) et le jour
+    (time.dtstart). Un événement de plusieurs jours revient chaque jour : on le garde à son premier jour
+    affiché. Le carrousel « en ce moment », au-dessus de la liste, n'est pas lu. Titre, commune, date et lien
+    seulement (reproduction interdite sans autorisation)."""
+    soup = BeautifulSoup(html, "html.parser")
+    listes = [d for d in soup.find_all("div", class_="listing") if "--agenda" in d.get("class", [])]
+    if not listes:
+        raise ValueError("pas de liste d'agenda")
+    entrees, vus = [], set()
+    for carte in listes[0].select("a.card-agenda[href]"):
+        lien = adresse(url, carte["href"])
+        code = re.search(r"-(fma[a-z0-9]+)/?$", urlsplit(lien).path, re.I)
+        guid = f"tourisme-conflent-canigo-{code[1].lower() if code else empreinte(lien)}"
+        if guid in vus:
+            continue
+        vus.add(guid)
+        titre = carte.select_one(".title-card")
+        if titre is None:
+            continue
+        lieu = carte.select_one(".location")
+        jour = carte.select_one("time.dtstart[datetime]")
+        try:
+            date = dt.date.fromisoformat(jour["datetime"][:10]) if jour else None
+        except ValueError:
+            date = None
+        entrees.append({
+            "guid": guid,
+            "titre": propre(titre.get_text(" ")) + (f" · {propre(lieu.get_text(' '))}" if lieu else ""),
+            "lien": lien,
+            "extrait": "",
+            "date_evenement": date,
+            "pdfs": [],
+            "categorie": "Agenda",
+        })
+    return entrees

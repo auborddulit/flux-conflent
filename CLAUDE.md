@@ -78,6 +78,9 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    d'actualités (page d'adresse et d'horaires seulement).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
    départementales du Conflent) : flux officiel d'abord, sinon flux fabriqué.
+   **En cours (demande n° 15)** : Parc et Département ont de vrais flux (README) ; fabriqués : l'agenda complet du
+   Parc et l'agenda de l'office de tourisme (sans extrait). **Routes départementales : pas ajoutées** (inforoute66.fr
+   interdit toute reproduction et tout lien sans autorisation écrite ; choix de la personne le 18/12/2026).
 6. Délibérations de la CC Conflent Canigó → `cc-conflent-canigo-actes.xml` : les PDF (identifiants du type
    `066-200049211-AAAAMMJJ-…-DE`) publiés sur https://www.conflentcanigo.fr/ seulement, **jamais un site tiers
    qui les recopie**. Trouver la page (relevé), relire les mentions légales, puis un flux des PDF comme
@@ -303,3 +306,22 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   janvier, la page de l'année absente n'est pas une panne.
 - La page de la sous-préfecture de Prades (`/Services-de-l-Etat/Prefecture-et-sous-prefectures/Sous-prefecture-de-Prades`)
   ne donne que l'adresse et les horaires.
+
+### Parc, office de tourisme et Département (étape 5)
+
+- Parc naturel régional des Pyrénées catalanes (parc-pyrenees-catalanes.fr, WordPress multisite, thème PNRsPress) :
+  `robots.txt` sans interdiction ; mentions légales : réutilisation permise sans déformer, en citant la source. `/feed/`
+  à jour (actualités). L'agenda (`/decouvrir/pratique/agenda`) ne montre que les événements à venir (`div.type-event`,
+  période « Du jj/mm/aaaa au jj/mm/aaaa ») ; `/agenda/feed/` → 404, mais les thèmes ont un flux
+  (`/categorie-agenda/<thème>/feed/`, passés compris).
+- Office de tourisme Conflent Canigó : tourisme-canigou.com renvoie vers **tourisme-canigo.com** (WordPress ; `robots.txt`
+  n'interdit que `/wp/wp-admin/`). Mentions légales : reproduction interdite sans autorisation écrite, liens permis
+  → `sans_extrait`. `/feed/` vide. « Tout l'agenda » : `/esprit-festif/tout-lagenda/` puis `page/<n>/`, un bloc par jour
+  (deux jours environ par page), cartes `a.card-agenda` (`.title-card`, `.location`, `time.dtstart`) ; le guid vient
+  du code `fmalar066…` de la fiche (base régionale du tourisme). Un carrousel « en cours » au-dessus n'est pas lu.
+  Une entrée vue sur plusieurs pages garde sa première forme (`fabriquer` garde la première).
+- Département (ledepartement66.fr, WordPress) : `robots.txt` sans interdiction ; vrais flux `/feed/` et `/agenda/feed/`.
+  Mentions légales : reproduction interdite sans accord écrit. Routes : le dossier « Circuler sur les routes
+  départementales » renvoie à **inforoute66.fr** (carte Inforoute/Logipro, données chargées par script) : mentions
+  légales qui interdisent toute reproduction « notamment par téléchargement » et tout lien sans autorisation écrite
+  → pas lu. `/tag/routes/feed/` : grands travaux seulement.
