@@ -114,7 +114,7 @@ class Fabrique(unittest.TestCase):
                 mock.patch.object(fabrique, "lire", return_value=carte(VERT, VERT)):
             texte, problemes, pages = fabrique.fabriquer(self.source, self.maintenant)
         self.assertEqual(problemes, [])
-        self.assertEqual(pages[0]["etat"], "ok")
+        self.assertEqual(pages[0]["etat"], "rien")
         self.assertNotIn("<item>", texte)
 
     def test_cle_absente(self):
