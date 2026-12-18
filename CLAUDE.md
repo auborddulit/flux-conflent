@@ -54,8 +54,11 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    **Premier lot (demande n° 7)** : Vinça, Los Masos, Ria-Sirach (actualités et agenda) et Marquixanes ont un vrai
    flux (README, « Flux d'origine ») ; fabriqués en plus, à la demande de la personne : comptes rendus de
    Marquixanes et bulletins de Ria-Sirach. Vernet-les-Bains : site en refonte, **à reprendre** quand le nouveau
-   site sera sur https://www.vernet-les-bains.fr/ (on n'a noté que le flux de sa lettre d'information). Lot
-   suivant : Corneilla-de-Conflent, Fuilla, Joch, Olette, Codalet.
+   site sera sur https://www.vernet-les-bains.fr/ (on n'a noté que le flux de sa lettre d'information). 
+   **Deuxième lot (demande n° 8)** : fabriqués : PDF de Fuilla, « À la une » (sans extrait) et PDF de
+   Corneilla-de-Conflent, actualités et délibérations de Joch, bulletin de Codalet. Olette (https://olette-evol.fr/)
+   répondait 503 à chaque essai le 18/12/2026 : **à reprendre**. Lot suivant : Molitg-les-Bains,
+   Villefranche-de-Conflent, Estoher, Nyer, Casteil.
 4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
    officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
@@ -205,3 +208,19 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   plus). Le Jimdo a des pages « Arrêtés et décisions », « Délibérations du C. M. », « Conseil Municipal & CR »
   (PDF dans `/app/download/`, permis par son `robots.txt`, `Crawl-Delay: 5`) et une page « Panneau Pocket »
   (**ne jamais la lire**). Mentions légales Jimdo (`/about/`) : seulement l'adresse de la mairie.
+- Lecteurs communs : `dflip_documents(prefixe, categorie)` (PDF de l'extension dFlip, Marquixanes et Corneilla) et
+  `liste_pdf(prefixe, categorie, zone, titre)` (tous les liens `.pdf` d'une zone de la page ; `titre(texte,
+  rubrique, fichier)` refait le titre, `rubrique` = le titre h1–h4 qui précède). Le guid vient de l'adresse du PDF.
+- Corneilla-de-Conflent (WordPress Divi, dFlip, The Events Calendar) : `/feed/` et `/evenements/feed/` vides.
+  Mentions légales : « reproduction soumise à autorisation préalable de la mairie », mais les informations
+  publiques sont réutilisables en citant la source et la date → « À la une » `sans_extrait`. PDF sur
+  `/deliberation/`, `/proces-verbal/`, `/arretes/`, `/decisions-du-maire/`. « À la une » : `article.act-post`.
+- Fuilla (Squarespace, contenu dans `<main id="page">`) : `robots.txt` qui bloque les robots d'IA par leur nom,
+  pas flux-conflent ; pas de blog (`?format=rss` → 400) ; mentions légales « Tous droits réservés » → titres et
+  liens des PDF seulement. Pages `/deliberations`, `/proces-verbaux` (« 3 novembre » sous « Procès Verbaux
+  2026 » : on ajoute l'année), `/arretes`, `/fuilla-infos`. Lien « Panneau Pocket » sur le site : **ne jamais le lire**.
+- Joch (WordPress OceanWP) : `/feed/` n'a qu'un article par année, complété au fil de l'année ; la page « Actus »
+  (`/elementor-2765/`) les montre en entier : une entrée par titre h2/h3 de chaque article. Délibérations sur
+  `/bulletins-municipaux/` (titre « Délibérations », rubriques « Année 2026 »). Pas de mentions légales (404).
+- Codalet (WordPress) : `/feed` figé depuis 2024, `/events/feed/` en erreur 500, pas de mentions légales ; le
+  bulletin « Codalet-Infos-N°62.pdf » est lié dans la colonne de l'accueil.
