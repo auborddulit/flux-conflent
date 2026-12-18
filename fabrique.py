@@ -24,6 +24,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import lecteurs
+import tableau
 
 VERSION = "0.1"
 UA = f"flux-conflent/{VERSION} (+https://github.com/auborddulit/flux-conflent)"
@@ -40,8 +41,8 @@ SOURCES = [
         "site": "https://www.fillols.fr/",
         "description": "Calendrier et actualités de fillols.fr (non officiel).",
         "pages": [
-            ("https://www.fillols.fr/calendrier/le-village/fr", lecteurs.fillols_calendrier),
-            ("https://www.fillols.fr/actualites/accueil/fr", lecteurs.fillols_actualite),
+            ("Fillols · calendrier", "https://www.fillols.fr/calendrier/le-village/fr", lecteurs.fillols_calendrier),
+            ("Fillols · actualité", "https://www.fillols.fr/actualites/accueil/fr", lecteurs.fillols_actualite),
         ],
     },
     {
@@ -50,11 +51,11 @@ SOURCES = [
         "site": "https://www.fillols.fr/",
         "description": "PDF publiés sur fillols.fr : comptes rendus, arrêtés, La Fulla (non officiel).",
         "pages": [
-            ("https://www.fillols.fr/comptes-rendus-du-conseil-municipal/la-mairie/fr",
+            ("Fillols · comptes rendus", "https://www.fillols.fr/comptes-rendus-du-conseil-municipal/la-mairie/fr",
              lecteurs.fillols_documents("Comptes rendus du conseil municipal")),
-            ("https://www.fillols.fr/documents-officiels-arretes-municipaux/la-mairie/fr",
+            ("Fillols · documents officiels", "https://www.fillols.fr/documents-officiels-arretes-municipaux/la-mairie/fr",
              lecteurs.fillols_documents("Documents officiels et arrêtés")),
-            ("https://www.fillols.fr/la-fulla/la-mairie/fr", lecteurs.fillols_documents("La Fulla")),
+            ("Fillols · La Fulla", "https://www.fillols.fr/la-fulla/la-mairie/fr", lecteurs.fillols_documents("La Fulla")),
         ],
     },
     {
@@ -63,7 +64,7 @@ SOURCES = [
         "site": "https://www.prades.com/",
         "description": "Titres des articles « L'info » de prades.com, sans extrait (non officiel).",
         "sans_extrait": True,
-        "pages": [("https://www.prades.com/", lecteurs.prades_info)],
+        "pages": [("Prades · L'info", "https://www.prades.com/", lecteurs.prades_info)],
     },
 ]
 
@@ -144,30 +145,42 @@ def ecrire_flux(source: dict, entrees: list[dict], dates: dict[str, str], mainte
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(rss, encoding="unicode") + "\n"
 
 
-def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[str]]:
-    """Renvoie le texte du flux (ou None) et la liste des problèmes rencontrés."""
+def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[str], list[dict]]:
+    """Renvoie le texte du flux (ou None), les problèmes rencontrés et l'état de chaque page."""
     ancien, dates = precedent(source["id"])
-    entrees, problemes = [], []
-    for url, lecteur in source["pages"]:
+    entrees, problemes, pages = [], [], []
+    for numero, (nom, url, lecteur) in enumerate(source["pages"]):
+        page = {"id": f"{source['id']}-{numero + 1}", "nom": nom, "url": url,
+                "flux": f"{ADRESSE_PUBLIQUE}/{source['id']}.xml", "etat": "ok", "entrees": []}
+        pages.append(page)
         if not autorise(url):
+            page["etat"] = "interdit"
             problemes.append(f"{url} : interdit par le robots.txt du site")
             continue
         try:
             trouvees = lecteur(lire(url), url)
         except (urllib.error.URLError, TimeoutError, OSError) as err:
+            page["etat"] = "injoignable"
             problemes.append(f"{url} : page injoignable ({err})")
             continue
         if not trouvees:
+            page["etat"] = "vide"
             problemes.append(f"{url} : la page ne donne plus aucune entrée (le site a peut-être changé)")
         print(f"  {url} : {len(trouvees)} entrée(s)")
         for e in trouvees:
             quand = f"{e['date_evenement']:%d/%m/%Y} " if e["date_evenement"] else ""
             print(f"    - {quand}{e['titre']}" + (f" · {len(e['pdfs'])} PDF" if e["pdfs"] and e["lien"] not in e["pdfs"] else ""))
+            vue = dates.get(e["guid"])
+            page["entrees"].append({
+                "titre": e["titre"], "lien": e["lien"],
+                "date_evenement": e["date_evenement"].isoformat() if e["date_evenement"] else None,
+                "vue": (email.utils.parsedate_to_datetime(vue) if vue else maintenant).isoformat(),
+            })
         entrees.extend(trouvees)
     if problemes:
-        return ancien, problemes
+        return ancien, problemes, pages
     uniques = {e["guid"]: e for e in entrees}
-    return ecrire_flux(source, list(uniques.values()), dates, maintenant), []
+    return ecrire_flux(source, list(uniques.values()), dates, maintenant), [], pages
 
 
 def page_index(sources: list[dict]) -> str:
@@ -184,7 +197,7 @@ qui n'en proposent pas. Chaque entrée renvoie à la page d'origine, qui fait fo
 <ul>
 {lignes}
 </ul>
-<p><a href="https://github.com/auborddulit/flux-conflent">Code source</a></p>
+<p><a href="tableau.html">Tableau de bord</a> · <a href="https://github.com/auborddulit/flux-conflent">Code source</a></p>
 </body></html>
 """
 
@@ -196,20 +209,25 @@ def main() -> int:
     sortie = Path(args.sortie)
     sortie.mkdir(parents=True, exist_ok=True)
     maintenant = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
-    echec = False
+    echec, toutes_pages, en_panne = False, [], []
     for source in SOURCES:
         print(f"{source['nom']} :")
-        texte, problemes = fabriquer(source, maintenant)
+        texte, problemes, pages = fabriquer(source, maintenant)
+        toutes_pages.extend(pages)
         for p in problemes:
             print(f"::error::{source['nom']} — {p}")
             echec = True
         if texte:
             (sortie / f"{source['id']}.xml").write_text(texte, encoding="utf-8")
             print(f"  → {source['id']}.xml" + (" (flux précédent gardé)" if problemes else ""))
+    en_panne = [p for p in toutes_pages if p["etat"] != "ok"]
     (sortie / "index.html").write_text(page_index(SOURCES), encoding="utf-8")
-    if echec and os.environ.get("GITHUB_OUTPUT"):
+    etat = tableau.etat_suivant(tableau.etat_precedent(ADRESSE_PUBLIQUE, lire), toutes_pages, maintenant)
+    tableau.ecrire(sortie, etat, maintenant)
+    if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-            f.write("echec=1\n")
+            f.write(f"echec={1 if echec else 0}\n")
+            f.write("pannes=" + " ; ".join(f"{p['nom']} ({p['etat']})" for p in en_panne) + "\n")
     return 0
 
 
