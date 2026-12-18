@@ -201,17 +201,17 @@ class Rangement(unittest.TestCase):
     def test_office_de_tourisme(self):
         tourisme = source("tourisme-conflent-canigo-agenda")
         e = [entree("CONCERT · PRADES", "Agenda", guid="t-1", lieu="PRADES", date_evenement=dt.date(2026, 12, 20)),
-             entree("MARCHÉ · EUS", "Agenda", guid="t-2", lieu="EUS", date_evenement=dt.date(2026, 12, 21)),
+             entree("VISITE · ABBAYE", "Agenda", guid="t-2", lieu="ABBAYE SAINT-MARTIN", date_evenement=dt.date(2026, 12, 21)),
              entree("FÊTE · VILLEFRANCHE-DE-CONFLENT", "Agenda", guid="t-3", lieu="VILLEFRANCHE-DE-CONFLENT")]
         texte = fabrique.ecrire_flux(tourisme, e, {}, MAINTENANT)
-        prades, eus, villefranche = (item_de(texte, g) for g in ("t-1", "t-2", "t-3"))
+        prades, abbaye, villefranche = (item_de(texte, g) for g in ("t-1", "t-2", "t-3"))
         self.assertIn(("commune", "66149"), categories(prades))
         self.assertEqual(prades.findtext(f"{EV}location"), "Prades")
         self.assertEqual(prades.findtext(f"{EV}startdate"), "2026-12-20")
         self.assertEqual(prades.findtext("title"), "CONCERT · PRADES")
         self.assertEqual(prades.findtext("description"), "Le 20/12/2026.")
-        self.assertNotIn("commune", [d for d, _ in categories(eus)])
-        self.assertEqual(eus.findtext(f"{EV}location"), "EUS")
+        self.assertNotIn("commune", [d for d, _ in categories(abbaye)])  # pas une commune : lieu seulement
+        self.assertEqual(abbaye.findtext(f"{EV}location"), "ABBAYE SAINT-MARTIN")
         self.assertIn(("commune", "66223"), categories(villefranche))
         self.assertIsNone(villefranche.find(f"{EV}startdate"))  # pas de date : pas de balise
 
