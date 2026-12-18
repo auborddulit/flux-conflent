@@ -269,7 +269,9 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   **ne jamais le lire**.
 - Nohèdes (CMS Meabilis) : vrai flux d'actualités `/actualites/index.rss` (celui de l'accueil, `/index.rss`, ne
   liste que des pages) ; mentions légales vides ; `robots.txt` vide. Certains liens de PDF affichent leur propre
-  adresse : `liste_pdf` prend alors le nom du fichier.
+  adresse : `liste_pdf` prend alors le nom du fichier. Les arrêtés d'urbanisme (« dp… », « non opposition ») donnent
+  le nom du demandeur : retirés à la demande de la personne (`exclure=NOHEDES_URBANISME`). Même règle à suivre
+  ailleurs : pas de titres qui nomment des habitants (locataires, demandeurs).
 - Valmanya (WordPress.com) : `/feed/` figé depuis 2024, comptes rendus « à venir » (sur
   ambitious-valmanya9.wordpress.com) ; reproduction interdite sans autorisation. Un article parle de PanneauPocket :
   ne pas suivre ses liens.

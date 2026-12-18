@@ -237,10 +237,10 @@ SOURCES = [
         "site": "https://www.nohedes.fr/",
         "description": "Les PDF publiés par nohedes.fr : arrêtés, affichage, délibérations (non officiel).",
         "pages": [
-            ("Nohèdes · arrêtés", "http://www.nohedes.fr/actes-reglementaires/arretes.html", lecteurs.liste_pdf("nohedes", "Arrêtés", zone="body")),
-            ("Nohèdes · affichage", "http://www.nohedes.fr/actes-reglementaires/affichage.html", lecteurs.liste_pdf("nohedes", "Affichage", zone="body")),
+            ("Nohèdes · arrêtés", "http://www.nohedes.fr/actes-reglementaires/arretes.html", lecteurs.liste_pdf("nohedes", "Arrêtés", zone="body", exclure=lecteurs.NOHEDES_URBANISME)),
+            ("Nohèdes · affichage", "http://www.nohedes.fr/actes-reglementaires/affichage.html", lecteurs.liste_pdf("nohedes", "Affichage", zone="body", exclure=lecteurs.NOHEDES_URBANISME)),
             ("Nohèdes · délibérations", "http://www.nohedes.fr/actes-reglementaires/deliberations.html",
-             lecteurs.liste_pdf("nohedes", "Délibérations", zone="body")),
+             lecteurs.liste_pdf("nohedes", "Délibérations", zone="body", exclure=lecteurs.NOHEDES_URBANISME)),
         ],
     },
     {

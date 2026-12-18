@@ -248,10 +248,11 @@ def _texte_de_ligne(a) -> str:
     return propre(re.sub(r"\bt[ée]l[ée]charger\b", " ", ligne.get_text(" "), flags=re.I))
 
 
-def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None):
+def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None, exclure=None):
     """Page qui liste des liens vers des PDF (Fuilla, Joch, Codalet, Villefranche) : un PDF = une entrée. Le
     titre est le texte du lien (ou, s'il ne dit rien, comme « Télécharger », celui de la ligne de liste qui le
-    contient), ou `titre(texte, rubrique, nom_du_fichier)` ; un lien sans titre est laissé de côté."""
+    contient), ou `titre(texte, rubrique, nom_du_fichier)` ; un lien sans titre est laissé de côté, comme celui
+    dont le titre ou le nom de fichier répond à l'expression `exclure` (des documents qui nomment des habitants)."""
 
     def lire(html: str, url: str) -> list[dict]:
         soup = BeautifulSoup(html, "html.parser")
@@ -273,7 +274,7 @@ def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None):
             if re.match(r"(/|https?:)", texte) or texte.lower().split("?")[0].endswith(".pdf"):
                 texte = re.sub(r"[-_]+", " ", fichier).strip()  # le lien affiche son adresse (Nohèdes)
             nom = titre(texte, _rubrique(a), fichier) if titre else texte
-            if not nom:
+            if not nom or (exclure and (re.search(exclure, nom, re.I) or re.search(exclure, fichier, re.I))):
                 continue
             entrees.append({
                 "guid": f"{prefixe}-document-{empreinte(lien)}",
@@ -449,6 +450,11 @@ def py_document(texte: str, rubrique: str, fichier: str) -> str:
         return texte
     quoi = "Compte rendu du" if m[4].lower() == "cr" else "Convocation au"
     return f"{quoi} conseil municipal du {m[3]}/{m[2]}/{m[1]}"
+
+
+# ---------------------------------------------------------------- Nohèdes
+# Arrêtés d'urbanisme (déclarations préalables, « dp… ») : leur titre donne le nom du demandeur.
+NOHEDES_URBANISME = r"(^|[\s_-])dp([\s_-]|\d)|non[\s_-]+opposition|d[ée]claration[\s_-]+pr[ée]alable"
 
 
 # ---------------------------------------------------------------- Oreilla

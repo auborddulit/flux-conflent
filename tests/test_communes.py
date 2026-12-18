@@ -364,6 +364,14 @@ class PyNohedesOreilla(unittest.TestCase):
         self.assertEqual([x["titre"] for x in e], ["Arrêté temporaire de circulation", "Soutien du projet"])
         self.assertEqual(e[1]["lien"], "http://www.nohedes.fr/mbFiles/documents/deliberations/soutien-du-projet.pdf")
 
+    def test_nohedes_sans_les_declarations_prealables(self):
+        page = """<html><body><a href="/a/arrete-dp06612223g0006-dupont.pdf">Arrete dp06612223g0006 dupont</a>
+<a href="/a/arrete-dp24g0001-durand.pdf">Non opposition à une déclaration préalable</a>
+<a href="/a/dp-facades-martin.pdf">/a/dp-facades-martin.pdf</a>
+<a href="/a/arrete-restriction-eau.pdf">Arrêté restriction eau</a></body></html>"""
+        lire = lecteurs.liste_pdf("nohedes", "Arrêtés", zone="body", exclure=lecteurs.NOHEDES_URBANISME)
+        self.assertEqual([x["titre"] for x in lire(page, "http://www.nohedes.fr/x.html")], ["Arrêté restriction eau"])
+
     def test_oreilla(self):
         lire = lecteurs.liste_pdf("oreilla", "Documents", zone="body", titre=lecteurs.oreilla_document)
         e = lire(OREILLA, "https://www.commune-oreilla.fr/infos-municipale")
