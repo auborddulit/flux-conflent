@@ -237,9 +237,21 @@ def dflip_documents(prefixe: str, categorie: str, titres=TITRES_RUBRIQUE):
     return lire
 
 
+LIEN_VAGUE = re.compile(r"(t[ée]l[ée]charger|lien|voir|ouvrir)?", re.I)
+
+
+def _texte_de_ligne(a) -> str:
+    """Le texte de l'élément de liste qui contient le lien, sans les « Télécharger » (Villefranche)."""
+    ligne = a.find_parent("li")
+    if ligne is None:
+        return ""
+    return propre(re.sub(r"\bt[ée]l[ée]charger\b", " ", ligne.get_text(" "), flags=re.I))
+
+
 def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None):
-    """Page qui liste des liens vers des PDF (Fuilla, Joch, Codalet) : un PDF = une entrée. Le titre est le
-    texte du lien, ou `titre(texte, rubrique, nom_du_fichier)` ; un lien sans titre est laissé de côté."""
+    """Page qui liste des liens vers des PDF (Fuilla, Joch, Codalet, Villefranche) : un PDF = une entrée. Le
+    titre est le texte du lien (ou, s'il ne dit rien, comme « Télécharger », celui de la ligne de liste qui le
+    contient), ou `titre(texte, rubrique, nom_du_fichier)` ; un lien sans titre est laissé de côté."""
 
     def lire(html: str, url: str) -> list[dict]:
         soup = BeautifulSoup(html, "html.parser")
@@ -255,6 +267,8 @@ def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None):
                 continue
             vus.add(lien)
             texte = propre(a.get_text(" "))
+            if LIEN_VAGUE.fullmatch(texte):
+                texte = _texte_de_ligne(a)
             fichier = re.sub(r"\.pdf$", "", lien.rsplit("/", 1)[-1], flags=re.I)
             nom = titre(texte, _rubrique(a), fichier) if titre else texte
             if not nom:
@@ -266,6 +280,39 @@ def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None):
                 "extrait": "",
                 "date_evenement": None,
                 "pdfs": [lien],
+                "categorie": categorie,
+            })
+        return entrees
+
+    return lire
+
+
+# ---------------------------------------------------------------- Nyer
+def nyer_liste(prefixe: str, categorie: str):
+    """Pages « Actualités » et « Procès verbaux » de mairie-nyer.com (site Leguide66) : des <li class="item">
+    avec <titre>, <texte>, <url> et <date>. Les mentions légales interdisent de reproduire les textes : la
+    source est sans extrait, on ne garde que le titre et le lien."""
+
+    def lire(html: str, url: str) -> list[dict]:
+        soup = BeautifulSoup(html, "html.parser")
+        entrees, vus = [], set()
+        for item in soup.select("li.item"):
+            titre, cible = item.find("titre"), item.find("url")
+            if titre is None or cible is None or not propre(titre.get_text(" ")):
+                continue
+            chemin = propre(cible.get_text())
+            lien = adresse(url, chemin)
+            if lien in vus:
+                continue
+            vus.add(lien)
+            limace = re.sub(r"/index\.html$", "", chemin).rstrip("/").rsplit("/", 1)[-1]
+            entrees.append({
+                "guid": f"nyer-{prefixe}-{limace or empreinte(lien)}",
+                "titre": propre(titre.get_text(" ")),
+                "lien": lien,
+                "extrait": "",
+                "date_evenement": None,
+                "pdfs": [],
                 "categorie": categorie,
             })
         return entrees

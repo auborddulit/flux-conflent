@@ -222,5 +222,46 @@ class Codalet(unittest.TestCase):
         self.assertEqual([x["titre"] for x in e], ["Codalet Infos N°62"])
 
 
+# Villefranche-de-Conflent (WordPress Astra), réduite à la forme relevée le 18/12/2026 (textes inventés).
+VILLEFRANCHE = """<html><body><main id="main"><article><div class="entry-content clear"><ul>
+<li><span>Liste Délibération de la séance du 27 Novembre 2026
+<a href="https://villefranchedeconflent.fr/wp-content/uploads/2026/12/liste-27-11-2026.pdf"><span>Télécharger</span></a></span></li>
+<li><span>DE_091_2026 Création d’un poste</span><span><span>
+<a href="https://villefranchedeconflent.fr/wp-content/uploads/2026/11/DE_091_2026.pdf">Télécharger</a></span></span></li>
+<li>PV Séance du jeudi 19 Novembre 2026 <span><a href="/wp-content/uploads/2026/11/PV-19-11-2026.pdf">
+<img src="pdf.png"></a></span></li>
+</ul></div></article></main>
+<footer><a href="https://villefranchedeconflent.fr/wp-content/uploads/2019/12/charte.pdf">Charte</a></footer></body></html>"""
+
+# Nyer (site Leguide66), réduite à la forme relevée le 18/12/2026 (textes inventés).
+NYER = """<html><body><ul class="liste"><li class="item"><img><titre>Des encombrants ?</titre>
+<texte><div>Un texte qu'on ne reprend pas.</div></texte><url>actualites/actualites/des-encombrants/index.html</url>
+<date>Lundi 16 Novembre 2026</date><a href="actualites/actualites/des-encombrants/index.html">lien</a></li>
+<li class="item"><img><titre>Procès-verbal du 28 mars 2026</titre><texte>Désignation des délégués...</texte>
+<url>nos-publications/proces-verbaux/proces-verbal--du-28-mars-2026/index.html</url><date>Samedi 28 Mars 2026</date></li>
+<li class="item"><titre></titre><url>vide/index.html</url></li></ul></body></html>"""
+
+
+class Villefranche(unittest.TestCase):
+    def test_titre_de_la_ligne(self):
+        lire = lecteurs.liste_pdf("villefranche", "Délibérations", zone="div.entry-content")
+        e = lire(VILLEFRANCHE, "https://villefranchedeconflent.fr/mairie-et-ville/deliberations/")
+        self.assertEqual([x["titre"] for x in e], [
+            "Liste Délibération de la séance du 27 Novembre 2026",
+            "DE_091_2026 Création d’un poste",
+            "PV Séance du jeudi 19 Novembre 2026",
+        ])
+        self.assertEqual(e[2]["lien"], "https://villefranchedeconflent.fr/wp-content/uploads/2026/11/PV-19-11-2026.pdf")
+
+
+class Nyer(unittest.TestCase):
+    def test_titres_et_liens(self):
+        e = lecteurs.nyer_liste("actu", "Actualités")(NYER, "https://www.mairie-nyer.com/actualites.html")
+        self.assertEqual([x["titre"] for x in e], ["Des encombrants ?", "Procès-verbal du 28 mars 2026"])
+        self.assertEqual(e[0]["lien"], "https://www.mairie-nyer.com/actualites/actualites/des-encombrants/index.html")
+        self.assertEqual(e[0]["guid"], "nyer-actu-des-encombrants")
+        self.assertEqual(e[0]["extrait"], "")
+
+
 if __name__ == "__main__":
     unittest.main()
