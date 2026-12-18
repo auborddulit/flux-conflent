@@ -21,5 +21,7 @@ jobs:
           python outils/releve.py
           https://www.fillols.fr/actualites/accueil/fr
           https://www.fillols.fr/calendrier/le-village/fr
-          https://www.prades.com/
-          https://www.prades.com/articles-6/
+          https://www.fillols.fr/comptes-rendus-du-conseil-municipal/la-mairie/fr
+          https://www.fillols.fr/documents-officiels-arretes-municipaux/la-mairie/fr
+          https://www.fillols.fr/la-fulla/la-mairie/fr
+          https://www.prades.com/articles-6/6-1826-seance-du-conseil-municipal-du-7-decembre-2026/
