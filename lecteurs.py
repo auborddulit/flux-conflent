@@ -12,7 +12,7 @@ import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
-from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
 
 from zoneinfo import ZoneInfo
 
@@ -180,44 +180,198 @@ def prades_info(html: str, url: str) -> list[dict]:
     return entrees
 
 
+# ------------------------------------------------- Pages de PDF (plusieurs communes)
+TITRES_RUBRIQUE = ("h1", "h2", "h3", "h4")
+# Titres de document qui ne disent pas de quoi il s'agit : on y ajoute la rubrique (« Séance du … »).
+TITRE_VAGUE = re.compile(r"(liste des? d[ée]lib[ée]rations?|ordre du jour|ouvrir le (document|book))", re.I)
+
+
+def _rubrique(noeud, titres=TITRES_RUBRIQUE) -> str:
+    """Le titre (h1 à h4) qui précède un lien dans la page : « Procès Verbaux 2026 », « 2025 »…"""
+    titre = noeud.find_previous(list(titres))
+    return propre(titre.get_text(" ")) if titre else ""
+
+
+def dflip_documents(prefixe: str, categorie: str, titres=TITRES_RUBRIQUE):
+    """Pages WordPress avec l'extension dFlip (Marquixanes, Corneilla-de-Conflent) : pour chaque document un
+    lien a._df_thumb#df_<n>, suivi d'un <script> qui contient l'adresse du PDF (« https:\\/\\/…pdf »).
+    Sans titre, le lien dit « Ouvrir le document » : on prend alors la rubrique et le nom du fichier.
+    Un titre vague (« LISTE DES DELIBERATIONS ») reçoit la rubrique : « Liste des délibérations · Séance du … ».
+    `titres` : les balises des rubriques (Corneilla range ses séances sous des h5)."""
+
+    def lire(html: str, url: str) -> list[dict]:
+        soup = BeautifulSoup(html, "html.parser")
+        entrees, vus = [], set()
+        for a in soup.select("a._df_thumb[id^=df_]"):
+            script = a.find_next("script")
+            m = re.search(r'"((?:https?:)?\\?/\\?/[^"]+?\.pdf)"', script.string or "") if script else None
+            if not m:
+                continue
+            try:
+                source = json.loads(f'"{m[1]}"')
+            except json.JSONDecodeError:
+                continue
+            lien = adresse(url, source)
+            if lien in vus:
+                continue
+            vus.add(lien)
+            titre = propre(a.get_text(" "))
+            if not titre or re.fullmatch(r"ouvrir le (document|book)", titre, re.I):
+                rubrique = _rubrique(a, titres)
+                nom = re.sub(r"[-_]+", " ", source.rsplit("/", 1)[-1][:-4])
+                titre = f"Conseil municipal{' ' + rubrique if rubrique else ''} · {nom}"
+            elif TITRE_VAGUE.fullmatch(titre):
+                rubrique = _rubrique(a, titres)
+                titre = titre.capitalize().replace("deliberation", "délibération") + (f" · {rubrique}" if rubrique else "")
+            entrees.append({
+                "guid": f"{prefixe}-document-{empreinte(lien)}",
+                "titre": titre[:1].upper() + titre[1:],
+                "lien": lien,
+                "extrait": "",
+                "date_evenement": None,
+                "pdfs": [lien],
+                "categorie": categorie,
+            })
+        return entrees
+
+    return lire
+
+
+def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None):
+    """Page qui liste des liens vers des PDF (Fuilla, Joch, Codalet) : un PDF = une entrée. Le titre est le
+    texte du lien, ou `titre(texte, rubrique, nom_du_fichier)` ; un lien sans titre est laissé de côté."""
+
+    def lire(html: str, url: str) -> list[dict]:
+        soup = BeautifulSoup(html, "html.parser")
+        cadre = soup.select_one(zone)
+        if cadre is None:
+            return []
+        entrees, vus = [], set()
+        for a in cadre.find_all("a", href=True):
+            if not a["href"].lower().split("?")[0].endswith(".pdf"):
+                continue
+            lien = adresse(url, a["href"])
+            if lien in vus:
+                continue
+            vus.add(lien)
+            texte = propre(a.get_text(" "))
+            fichier = re.sub(r"\.pdf$", "", lien.rsplit("/", 1)[-1], flags=re.I)
+            nom = titre(texte, _rubrique(a), fichier) if titre else texte
+            if not nom:
+                continue
+            entrees.append({
+                "guid": f"{prefixe}-document-{empreinte(lien)}",
+                "titre": nom[:1].upper() + nom[1:],
+                "lien": lien,
+                "extrait": "",
+                "date_evenement": None,
+                "pdfs": [lien],
+                "categorie": categorie,
+            })
+        return entrees
+
+    return lire
+
+
 # -------------------------------------------------------------- Marquixanes
-def marquixanes_comptes_rendus(html: str, url: str) -> list[dict]:
-    """Page « Comptes rendus du Conseil » (WordPress, Divi, extension dFlip) : un titre <h2> par année, puis
-    pour chaque compte rendu un lien a._df_thumb#df_<n> suivi d'un <script> qui contient l'adresse du PDF
-    (« https:\\/\\/…pdf »). Sans titre, le lien dit « Ouvrir le document » : on prend alors le nom du fichier."""
+marquixanes_comptes_rendus = dflip_documents("marquixanes", "Comptes rendus du conseil")
+
+
+# ---------------------------------------------------------------- Fuilla
+def fuilla_bulletin(texte: str, rubrique: str, fichier: str) -> str:
+    """« n°66 Cliquez ici » → « Fuilla infos n°66 »."""
+    texte = re.sub(r"\s*clique[zr][\s-]*ici\s*$", "", texte, flags=re.I).strip()
+    if not texte:
+        return ""
+    return texte if texte.lower().startswith("fuilla") else f"Fuilla infos {texte}"
+
+
+def fuilla_proces_verbal(texte: str, rubrique: str, fichier: str) -> str:
+    """« 3 novembre » sous « Procès Verbaux 2026 » → « Procès-verbal du conseil municipal du 3 novembre 2026 »."""
+    if not texte:
+        return ""
+    annee = re.search(r"\b(20\d\d)\b", rubrique)
+    if annee and annee[1] not in texte:
+        texte = f"{texte} {annee[1]}"
+    return f"Procès-verbal du conseil municipal du {texte}"
+
+
+# ------------------------------------------------------------------- Joch
+def joch_deliberation(texte: str, rubrique: str, fichier: str) -> str:
+    """« 10 mars 2026 (compte rendu) » → « Conseil municipal du 10 mars 2026 (compte rendu) »."""
+    return f"Conseil municipal du {re.sub(r'[(] ', '(', texte)}" if texte else ""
+
+
+def joch_actus(html: str, url: str) -> list[dict]:
+    """Page « Actus » : les articles de l'année (« 2026 », « 2025 »…) sont des billets que la mairie complète au fil
+    des mois, une partie (titre <h2> ou <h3>) par nouvelle. Le vrai flux du site n'annonce que le billet de
+    l'année : ici, une entrée par partie, avec le premier paragraphe et ses PDF. Les plus récentes d'abord."""
     soup = BeautifulSoup(html, "html.parser")
-    zone = soup.select_one("article .entry-content")
-    if zone is None:
-        return []
     entrees, vus = [], set()
-    for a in zone.select("a._df_thumb[id^=df_]"):
-        script = a.find_next("script")
-        m = re.search(r'"((?:https?:)?\\?/\\?/[^"]+?\.pdf)"', script.string or "") if script else None
-        if not m:
+    for article in soup.select("article.blog-entry"):
+        resume = article.select_one(".blog-entry-summary")
+        titre_billet = article.select_one(".entry-title a[href]")
+        if resume is None:
             continue
-        try:
-            source = json.loads(f'"{m[1]}"')
-        except json.JSONDecodeError:
+        lien = adresse(url, titre_billet["href"]) if titre_billet else url
+        for titre in resume.find_all(["h2", "h3"]):
+            nom = propre(titre.get_text(" ")).rstrip(".")
+            if not nom:
+                continue
+            textes, pdfs = [], []
+            for frere in titre.find_next_siblings():
+                if frere.name in ("h2", "h3"):
+                    break
+                if frere.name == "p" and not textes:
+                    textes.append(frere.get_text(" "))
+                for a in ([frere] if frere.name == "a" else frere.find_all("a", href=True)):
+                    if a.get("href", "").lower().split("?")[0].endswith(".pdf"):
+                        pdf = adresse(url, a["href"])
+                        if pdf not in pdfs:
+                            pdfs.append(pdf)
+            texte = extrait(" ".join(textes))
+            guid = f"joch-actu-{empreinte(nom, texte[:60] or (pdfs[0] if pdfs else ''))}"
+            if guid in vus:
+                continue
+            vus.add(guid)
+            entrees.append({"guid": guid, "titre": nom[:1].upper() + nom[1:], "lien": lien, "extrait": texte,
+                            "date_evenement": None, "pdfs": pdfs, "categorie": "Actualités"})
+            if len(entrees) >= HISTORIQUE_ACTUS:
+                return entrees
+    return entrees
+
+
+HISTORIQUE_ACTUS = 40
+
+
+# ------------------------------------------------------- Corneilla-de-Conflent
+def corneilla_a_la_une(html: str, url: str) -> list[dict]:
+    """Accueil, bloc « A la une » (extension The Events Calendar, catégorie « actualité ») : un article.act-post
+    par actualité, titre dans h2.entry-title. Titre et lien seulement : la reproduction est soumise à autorisation."""
+    soup = BeautifulSoup(html, "html.parser")
+    entrees, vus = [], set()
+    for article in soup.select("article.act-post"):
+        a = article.select_one(".entry-title a[href]")
+        if a is None:
             continue
-        lien = adresse(url, source)
-        if lien in vus:
+        lien = adresse(url, a["href"])
+        nom = propre(a.get_text(" "))
+        if not nom or lien in vus:
             continue
         vus.add(lien)
-        titre = propre(a.get_text(" "))
-        if not titre or titre.lower() == "ouvrir le document":
-            annee = a.find_previous("h2")
-            nom = re.sub(r"[-_]+", " ", source.rsplit("/", 1)[-1][:-4])
-            titre = f"Conseil municipal{' ' + propre(annee.get_text(' ')) if annee else ''} · {nom}"
-        entrees.append({
-            "guid": f"marquixanes-document-{empreinte(lien)}",
-            "titre": titre[:1].upper() + titre[1:],
-            "lien": lien,
-            "extrait": "",
-            "date_evenement": None,
-            "pdfs": [lien],
-            "categorie": "Comptes rendus du conseil",
-        })
+        cle = lien.rstrip("/").rsplit("/", 1)[-1]
+        entrees.append({"guid": f"corneilla-une-{cle}", "titre": nom, "lien": lien, "extrait": "",
+                        "date_evenement": None, "pdfs": [], "categorie": "A la une"})
     return entrees
+
+
+# ----------------------------------------------------------------- Codalet
+def codalet_bulletin(texte: str, rubrique: str, fichier: str) -> str:
+    """« Codalet-Infos-N°62 » → « Codalet Infos N°62 » (seuls les PDF « Codalet Infos » de l'accueil)."""
+    fichier = unquote(fichier)
+    if not re.match(r"codalet[-_ ]infos", fichier, flags=re.I):
+        return ""
+    return re.sub(r"[-_]+", " ", fichier).strip()
 
 
 # --------------------------------------------------------------- Ria-Sirach

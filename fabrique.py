@@ -35,6 +35,8 @@ ATOM = "http://www.w3.org/2005/Atom"
 ET.register_namespace("media", MEDIA)
 ET.register_namespace("atom", ATOM)
 
+TITRES_CORNEILLA = ("h1", "h2", "h3", "h4", "h5")  # ses séances sont sous des h5
+
 SOURCES = [
     {
         "id": "fillols",
@@ -81,6 +83,68 @@ SOURCES = [
         "site": "https://riasirach.fr/",
         "description": "Bulletins municipaux publiés en PDF sur riasirach.fr (non officiel).",
         "pages": [("Ria-Sirach · bulletins municipaux", "https://riasirach.fr/bulletin/", lecteurs.ria_sirach_bulletins)],
+    },
+    {
+        "id": "fuilla-documents",
+        "nom": "Mairie de Fuilla · documents",
+        "site": "https://www.fuilla.fr/",
+        "description": "PDF publiés sur fuilla.fr : délibérations, procès-verbaux, arrêtés, bulletin « Fuilla infos » "
+                       "(non officiel).",
+        "pages": [
+            ("Fuilla · délibérations", "https://www.fuilla.fr/deliberations", lecteurs.liste_pdf("fuilla", "Délibérations")),
+            ("Fuilla · procès-verbaux", "https://www.fuilla.fr/proces-verbaux",
+             lecteurs.liste_pdf("fuilla", "Procès-verbaux", titre=lecteurs.fuilla_proces_verbal)),
+            ("Fuilla · arrêtés", "https://www.fuilla.fr/arretes", lecteurs.liste_pdf("fuilla", "Arrêtés")),
+            ("Fuilla · bulletin", "https://www.fuilla.fr/fuilla-infos",
+             lecteurs.liste_pdf("fuilla", "Fuilla infos", titre=lecteurs.fuilla_bulletin)),
+        ],
+    },
+    {
+        "id": "corneilla-de-conflent",
+        "nom": "Mairie de Corneilla-de-Conflent",
+        "site": "https://corneilladeconflent.fr/",
+        "description": "Titres des actualités « A la une » de corneilladeconflent.fr, sans extrait (non officiel).",
+        "sans_extrait": True,  # la reproduction des textes est soumise à autorisation de la mairie
+        "pages": [("Corneilla-de-Conflent · à la une", "https://corneilladeconflent.fr/", lecteurs.corneilla_a_la_une)],
+    },
+    {
+        "id": "corneilla-de-conflent-documents",
+        "nom": "Mairie de Corneilla-de-Conflent · documents",
+        "site": "https://corneilladeconflent.fr/",
+        "description": "PDF publiés sur corneilladeconflent.fr : délibérations, procès-verbaux, arrêtés, "
+                       "décisions du maire (non officiel).",
+        "pages": [
+            ("Corneilla-de-Conflent · délibérations", "https://corneilladeconflent.fr/deliberation/",
+             lecteurs.dflip_documents("corneilla", "Délibérations", TITRES_CORNEILLA)),
+            ("Corneilla-de-Conflent · procès-verbaux", "https://corneilladeconflent.fr/proces-verbal/",
+             lecteurs.dflip_documents("corneilla", "Procès-verbaux", TITRES_CORNEILLA)),
+            ("Corneilla-de-Conflent · arrêtés", "https://corneilladeconflent.fr/arretes/", lecteurs.dflip_documents("corneilla", "Arrêtés", TITRES_CORNEILLA)),
+            ("Corneilla-de-Conflent · décisions du maire", "https://corneilladeconflent.fr/decisions-du-maire/",
+             lecteurs.dflip_documents("corneilla", "Décisions du maire", TITRES_CORNEILLA)),
+        ],
+    },
+    {
+        "id": "joch",
+        "nom": "Mairie de Joch",
+        "site": "https://www.joch.fr/",
+        "description": "Les nouvelles de la page « Actus » de joch.fr, une entrée par nouvelle (non officiel).",
+        "pages": [("Joch · actus", "https://www.joch.fr/elementor-2765/", lecteurs.joch_actus)],
+    },
+    {
+        "id": "joch-documents",
+        "nom": "Mairie de Joch · délibérations",
+        "site": "https://www.joch.fr/",
+        "description": "Délibérations et comptes rendus du conseil municipal publiés en PDF sur joch.fr (non officiel).",
+        "pages": [("Joch · délibérations", "https://www.joch.fr/bulletins-municipaux/",
+                   lecteurs.liste_pdf("joch", "Délibérations", zone="article", titre=lecteurs.joch_deliberation))],
+    },
+    {
+        "id": "codalet-documents",
+        "nom": "Mairie de Codalet · bulletin",
+        "site": "https://codalet.fr/",
+        "description": "Le bulletin « Codalet Infos » en PDF, tel qu'il paraît sur l'accueil de codalet.fr (non officiel).",
+        "pages": [("Codalet · Codalet Infos", "https://codalet.fr/",
+                   lecteurs.liste_pdf("codalet", "Codalet Infos", zone="body", titre=lecteurs.codalet_bulletin))],
     },
     {
         "id": "vigilance-66",

@@ -76,5 +76,151 @@ class RiaSirach(unittest.TestCase):
         self.assertEqual(lecteurs.ria_sirach_bulletins("<html><body></body></html>", URL_RIA), [])
 
 
+# Pages de Fuilla (Squarespace), réduites à la forme relevée le 18/12/2026 (textes inventés).
+FUILLA_PV = """<html><body><header><a href="/s/menu.pdf">Menu</a></header><main id="page">
+<h3>Acte mis en ligne dans la semaine suivant la séance</h3>
+<h4>Procès Verbaux 2026</h4><ul><li><p><a href="/s/PV-03112026.pdf">3 novembre</a></p></li>
+<li><p><a href="/s/PV-29092026.pdf">29 septembre</a></p></li></ul>
+<h4>Procès Verbaux 2025</h4><ul><li><p><a href="/s/PV-15122025.pdf">15 décembre 2025</a></p></li></ul>
+</main><footer><a href="/mentions-legales">Mentions Légales</a></footer></body></html>"""
+FUILLA_INFOS = """<html><body><main id="page"><h2>"Fuilla infos", le bulletin municipal !</h2>
+<a class="sqs-block-button-element" href="/s/BULLETIN-FUILLA_JUILLET_2026.pdf">Fuilla infos n°68 juillet 2026</a>
+<a href="/s/Info-Fuilla-N66.pdf">n°66 Cliquez ici</a>
+<a href="/s/Info-Fuilla-N65.pdf">n°65 Cliquez-ici</a>
+<a href="https://app.example.org/autre">Une autre application</a></main></body></html>"""
+
+# Page « Actus » de Joch (WordPress, OceanWP), réduite à la forme relevée le 18/12/2026 (textes inventés).
+JOCH_ACTUS = """<html><body><main id="main">
+<article class="blog-entry post"><div class="blog-entry-content">
+<header class="blog-entry-header"><h2 class="blog-entry-title entry-title"><a href="https://www.joch.fr/2026-2/">2026</a></h2></header>
+<div class="blog-entry-summary">
+<h3>CONCERT DE NOËL À LA SALLE DES FÊTES.</h3><p>Samedi soir, une chorale a chanté.</p><p>Merci à tous.</p>
+<figure><img src="x.jpg"></figure>
+<h3>CALENDRIER DES COLLECTES 2027.</h3><p>Voici le calendrier des collectes.</p>
+<div class="wp-block-file"><a href="https://www.joch.fr/wp-content/uploads/2026/12/DOC141226.pdf">DOC141226</a>
+<a class="wp-block-file__button" href="https://www.joch.fr/wp-content/uploads/2026/12/DOC141226.pdf">Télécharger</a></div>
+<h2>Conseil municipal</h2><p>Le conseil se réunira le 15 décembre.</p>
+<h3>Conseil municipal</h3><p>Le conseil se réunira le 10 novembre.</p>
+</div></div></article>
+<article class="blog-entry post"><div class="blog-entry-content">
+<header class="blog-entry-header"><h2 class="blog-entry-title entry-title"><a href="https://www.joch.fr/2025/">2025</a></h2></header>
+<div class="blog-entry-summary"><h3>Bonne année</h3><p>Meilleurs vœux.</p></div></div></article>
+</main></body></html>"""
+
+JOCH_DELIBERATIONS = """<html><body><nav><a href="/x.pdf">x</a></nav><article class="single-page-article"><div class="entry">
+<p>Vous pouvez télécharger les délibérations.</p><h3>Année 2026</h3><ul>
+<li><a href="https://www.joch.fr/wp-content/uploads/2026/02/CR-17-FEVRIER-2026.pdf">17 février 2026</a></li>
+<li><a href="https://www.joch.fr/wp-content/uploads/2026/03/SUITE.pdf">10 mars 2026 ( suite)</a></li>
+</ul></div></article></body></html>"""
+
+# Accueil de Corneilla-de-Conflent, bloc « A la une », réduit à la forme relevée le 18/12/2026 (textes inventés).
+CORNEILLA = """<html><body><div class="owl-carousel">
+<article id="event_article_813" class="act-post"><div class="row"><div class="col-md-4">
+<a href="https://corneilladeconflent.fr/evenement/le-tri-des-emballages/"><img src="a.gif"></a></div>
+<div class="col-md-8"><h2 class="entry-title title1"><a href="https://corneilladeconflent.fr/evenement/le-tri-des-emballages/">Le tri des emballages</a></h2>
+<h4 class="entry-title title2"><a href="https://corneilladeconflent.fr/evenement/le-tri-des-emballages/">Le tri des emballages</a></h4>
+<p class="ecs-excerpt">Un texte qu'on ne reprend pas.</p></div></div></article>
+<article id="event_article_815" class="act-post"><h2 class="entry-title"><a href="https://corneilladeconflent.fr/evenement/marche-de-noel/">Marché de Noël</a></h2></article>
+</div></body></html>"""
+
+CODALET = """<html><body><aside><p>Codalet Infos :</p></aside><aside><p>
+<a href="https://codalet.fr/wp-content/uploads/2026/01/Codalet-Infos-N%C2%B062.pdf">https://codalet.fr/wp-content/uploads/2026/01/Codalet-Infos-N%C2%B062.pdf</a></p></aside>
+<aside><figure><a href="https://codalet.fr/wp-content/uploads/2026/01/Codalet-Infos-N%C2%B062.pdf"><img src="c.jpg"></a></figure></aside>
+<a href="https://codalet.fr/wp-content/uploads/2023/05/ARRETE.MAIRE_.EAU_.pdf">ARRETE</a></body></html>"""
+
+
+class Fuilla(unittest.TestCase):
+    def test_proces_verbaux_avec_l_annee(self):
+        lire = lecteurs.liste_pdf("fuilla", "Procès-verbaux", titre=lecteurs.fuilla_proces_verbal)
+        e = lire(FUILLA_PV, "https://www.fuilla.fr/proces-verbaux")
+        self.assertEqual([x["titre"] for x in e], [
+            "Procès-verbal du conseil municipal du 3 novembre 2026",
+            "Procès-verbal du conseil municipal du 29 septembre 2026",
+            "Procès-verbal du conseil municipal du 15 décembre 2025",
+        ])
+        self.assertEqual(e[0]["lien"], "https://www.fuilla.fr/s/PV-03112026.pdf")
+
+    def test_bulletin(self):
+        lire = lecteurs.liste_pdf("fuilla", "Fuilla infos", titre=lecteurs.fuilla_bulletin)
+        e = lire(FUILLA_INFOS, "https://www.fuilla.fr/fuilla-infos")
+        self.assertEqual([x["titre"] for x in e],
+                         ["Fuilla infos n°68 juillet 2026", "Fuilla infos n°66", "Fuilla infos n°65"])
+
+    def test_page_changee(self):
+        lire = lecteurs.liste_pdf("fuilla", "Délibérations")
+        self.assertEqual(lire("<html><body><p>Maintenance</p></body></html>", "https://www.fuilla.fr/deliberations"), [])
+
+
+class Joch(unittest.TestCase):
+    def test_une_entree_par_nouvelle(self):
+        e = lecteurs.joch_actus(JOCH_ACTUS, "https://www.joch.fr/elementor-2765/")
+        self.assertEqual([x["titre"] for x in e], ["CONCERT DE NOËL À LA SALLE DES FÊTES", "CALENDRIER DES COLLECTES 2027",
+                                                   "Conseil municipal", "Conseil municipal", "Bonne année"])
+        self.assertEqual(e[0]["extrait"], "Samedi soir, une chorale a chanté.")
+        self.assertEqual(e[0]["lien"], "https://www.joch.fr/2026-2/")
+        self.assertEqual(e[1]["pdfs"], ["https://www.joch.fr/wp-content/uploads/2026/12/DOC141226.pdf"])
+        self.assertEqual(e[4]["lien"], "https://www.joch.fr/2025/")
+        self.assertEqual(len({x["guid"] for x in e}), 5)  # deux « Conseil municipal » différents
+
+    def test_guid_stable(self):
+        a = lecteurs.joch_actus(JOCH_ACTUS, "https://www.joch.fr/elementor-2765/")
+        plus = JOCH_ACTUS.replace('<div class="blog-entry-summary">\n<h3>CONCERT',
+                                  '<div class="blog-entry-summary">\n<h3>Nouveau.</h3><p>Une nouvelle.</p>\n<h3>CONCERT')
+        b = lecteurs.joch_actus(plus, "https://www.joch.fr/elementor-2765/")
+        self.assertEqual(b[0]["titre"], "Nouveau")
+        self.assertEqual([x["guid"] for x in a], [x["guid"] for x in b[1:]])
+
+    def test_deliberations(self):
+        lire = lecteurs.liste_pdf("joch", "Délibérations", zone="article", titre=lecteurs.joch_deliberation)
+        e = lire(JOCH_DELIBERATIONS, "https://www.joch.fr/bulletins-municipaux/")
+        self.assertEqual([x["titre"] for x in e],
+                         ["Conseil municipal du 17 février 2026", "Conseil municipal du 10 mars 2026 (suite)"])
+
+
+class Corneilla(unittest.TestCase):
+    def test_a_la_une(self):
+        e = lecteurs.corneilla_a_la_une(CORNEILLA, "https://corneilladeconflent.fr/")
+        self.assertEqual([x["titre"] for x in e], ["Le tri des emballages", "Marché de Noël"])
+        self.assertEqual(e[0]["guid"], "corneilla-une-le-tri-des-emballages")
+        self.assertEqual(e[0]["extrait"], "")
+
+    def test_documents_dflip(self):
+        lire = lecteurs.dflip_documents("corneilla", "Délibérations")
+        page = MARQUIXANES.replace("CR du 8 avril 2025", "DE_055_2026 Suppression de postes")
+        e = lire(page, "https://corneilladeconflent.fr/deliberation/")
+        self.assertEqual(e[2]["titre"], "DE_055_2026 Suppression de postes")
+        self.assertTrue(e[2]["guid"].startswith("corneilla-document-"))
+        self.assertEqual(e[2]["categorie"], "Délibérations")
+
+
+CORNEILLA_SEANCES = """<html><body><div class="et_pb_accordion">
+<div class="et_pb_toggle"><h5 class="et_pb_toggle_title">Séance du 15 décembre 2026</h5><div class="et_pb_toggle_content">
+<p><a class="_df_thumb" id="df_1" href="#">DE_055_2026 Suppression de postes</a></p>
+<script>var option_df_1 = {"source":"https:\\/\\/corneilladeconflent.fr\\/wp-content\\/uploads\\/2026\\/12\\/DE_055_2026.pdf"};</script>
+<p><a class="_df_thumb" id="df_2" href="#">LISTE DES DELIBERATIONS</a></p>
+<script>var option_df_2 = {"source":"https:\\/\\/corneilladeconflent.fr\\/wp-content\\/uploads\\/2026\\/12\\/liste-15.12.26.pdf"};</script>
+<p><a class="_df_thumb" id="df_3" href="#">Ouvrir le Book</a></p>
+<script>var option_df_3 = {"source":"https:\\/\\/corneilladeconflent.fr\\/wp-content\\/uploads\\/2026\\/12\\/PV_15_12_2026.pdf"};</script>
+</div></div></div></body></html>"""
+
+
+class CorneillaSeances(unittest.TestCase):
+    def test_titres_vagues_avec_la_seance(self):
+        lire = lecteurs.dflip_documents("corneilla", "Délibérations", ("h1", "h2", "h3", "h4", "h5"))
+        e = lire(CORNEILLA_SEANCES, "https://corneilladeconflent.fr/deliberation/")
+        self.assertEqual([x["titre"] for x in e], [
+            "DE_055_2026 Suppression de postes",
+            "Liste des délibérations · Séance du 15 décembre 2026",
+            "Conseil municipal Séance du 15 décembre 2026 · PV 15 12 2026",
+        ])
+
+
+class Codalet(unittest.TestCase):
+    def test_bulletin_seulement(self):
+        lire = lecteurs.liste_pdf("codalet", "Codalet Infos", zone="body", titre=lecteurs.codalet_bulletin)
+        e = lire(CODALET, "https://codalet.fr/")
+        self.assertEqual([x["titre"] for x in e], ["Codalet Infos N°62"])
+
+
 if __name__ == "__main__":
     unittest.main()

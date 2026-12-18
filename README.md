@@ -15,6 +15,12 @@ Des flux RSS **non officiels** pour les sites de communes du Conflent qui n'en p
 | Mairie de Prades | `https://auborddulit.github.io/flux-conflent/prades.xml` | Les titres de la rubrique « L'info » de prades.com, **sans extrait** (le site réserve la reproduction) |
 | Mairie de Marquixanes · comptes rendus | `https://auborddulit.github.io/flux-conflent/marquixanes-documents.xml` | Les comptes rendus du conseil municipal en PDF (titre et lien vers le PDF) |
 | Mairie de Ria-Sirach · bulletins | `https://auborddulit.github.io/flux-conflent/ria-sirach-documents.xml` | Les bulletins municipaux en PDF (« Bulletin municipal n°35 Juillet 2026 ») |
+| Mairie de Fuilla · documents | `https://auborddulit.github.io/flux-conflent/fuilla-documents.xml` | Les PDF publiés : délibérations, procès-verbaux du conseil, arrêtés, bulletin « Fuilla infos » |
+| Mairie de Corneilla-de-Conflent | `https://auborddulit.github.io/flux-conflent/corneilla-de-conflent.xml` | Le bloc « À la une » de l'accueil, **sans extrait** (le site soumet la reproduction à autorisation) |
+| Mairie de Corneilla-de-Conflent · documents | `https://auborddulit.github.io/flux-conflent/corneilla-de-conflent-documents.xml` | Les PDF publiés : délibérations, procès-verbaux, arrêtés, décisions du maire |
+| Mairie de Joch | `https://auborddulit.github.io/flux-conflent/joch.xml` | Les actualités : une entrée par nouvelle de la page « Actus » (le vrai flux du site n'a qu'un article par an) |
+| Mairie de Joch · délibérations | `https://auborddulit.github.io/flux-conflent/joch-documents.xml` | Les délibérations du conseil municipal en PDF |
+| Mairie de Codalet · bulletin | `https://auborddulit.github.io/flux-conflent/codalet-documents.xml` | Le bulletin « Codalet Infos » en PDF, repris de l'accueil |
 | Vigilance météo · Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/vigilance-66.xml` | La vigilance Météo-France du département, aujourd'hui et demain : une entrée par phénomène et par couleur, à partir du jaune (« Vigilance orange vent · vendredi 18 décembre »). **Vide quand tout est vert.** |
 | Crues de la Têt | `https://auborddulit.github.io/flux-conflent/crues-tet.xml` | Une entrée à chaque changement de couleur de la vigilance crues du tronçon « Têt » (« Crues de la Têt : vigilance jaune », puis « retour au vert »), avec la dernière hauteur d'eau à Marquixanes, juste en aval de Prades. Les 10 derniers changements. **Vide tant que la Têt est restée au vert.** |
 | Feux de forêt · Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/feux-66.xml` | En saison (juin à septembre) : le danger de feux du département pour demain et après-demain, à partir de « modéré » (« Danger de feux : très élevé demain (samedi 18 juillet) »), et les interdictions d'accès au massif du Conflent, orange et rouge (« Massif du Conflent : accès interdit demain »). Une entrée quand le niveau change ; tant qu'il reste le même, l'entrée s'allonge. **Vide hors saison et quand le danger est faible.** |
@@ -31,6 +37,10 @@ Ces sites ont déjà un vrai flux RSS : la fabrique ne le refait pas, il suffit 
 | Mairie de Ria-Sirach · agenda | `https://riasirach.fr/events/feed/` | Les événements à venir |
 | Mairie de Marquixanes | `https://marquixanes.fr/feed/` | Vide : le site ne publie pas d'actualités |
 | Mairie de Marquixanes · agenda | `https://marquixanes.fr/evenements/feed/` | Vide pour l'instant |
+| Mairie de Corneilla-de-Conflent | `https://corneilladeconflent.fr/feed/` | Vide |
+| Mairie de Corneilla-de-Conflent · agenda | `https://corneilladeconflent.fr/evenements/feed/` | Vide |
+| Mairie de Joch | `https://www.joch.fr/feed/` | Un article par année, complété au fil de l'année : on ne voit pas les nouvelles (d'où le flux `joch.xml`) |
+| Mairie de Codalet | `https://codalet.fr/feed` | Figé : rien depuis 2024 |
 | Vernet-les-Bains · lettre d'information | `https://newsletter-vernetlesbains.blogspot.com/feeds/posts/default` | Flux Atom de la lettre d'information de la commune. Le site de la mairie est en refonte : on attend le nouveau. |
 
 ## Comment ça marche
