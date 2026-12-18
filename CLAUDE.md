@@ -79,6 +79,8 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   8 avalanches, 9 vagues-submersion. Heures en UTC.
 - Diffusion au moins à 6 h et 16 h (heure de Paris), plus souvent si besoin ; avant 6 h, pas de « demain ».
   Canicule et grand froid n'apparaissent qu'en saison.
+- Vérifié avec la vraie clé le 18/12/2026 : le fichier se lit, et le département 66 figure dans la carte
+  même quand tout y est vert (0 entrée, pas de panne). Dans le journal, la clé s'affiche `***`.
 - Le guid (`vigilance-66-<date>-<phénomène>-<couleur>`) contient la vraie date, pas « J » ou « J1 » : la
   vigilance « demain » d'hier reste la même entrée quand elle devient « aujourd'hui ».
 - La session Claude lit la documentation sur portail-api.meteofrance.fr, donneespubliques.meteofrance.fr,
