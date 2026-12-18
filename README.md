@@ -13,9 +13,25 @@ Des flux RSS **non officiels** pour les sites de communes du Conflent qui n'en p
 | Mairie de Fillols | `https://auborddulit.github.io/flux-conflent/fillols.xml` | Calendrier et actualité de fillols.fr : titre, date, court extrait, lien, PDF joints |
 | Mairie de Fillols · documents | `https://auborddulit.github.io/flux-conflent/fillols-documents.xml` | Les PDF publiés : comptes rendus du conseil, documents officiels et arrêtés, La Fulla |
 | Mairie de Prades | `https://auborddulit.github.io/flux-conflent/prades.xml` | Les titres de la rubrique « L'info » de prades.com, **sans extrait** (le site réserve la reproduction) |
+| Mairie de Marquixanes · comptes rendus | `https://auborddulit.github.io/flux-conflent/marquixanes-documents.xml` | Les comptes rendus du conseil municipal en PDF (titre et lien vers le PDF) |
+| Mairie de Ria-Sirach · bulletins | `https://auborddulit.github.io/flux-conflent/ria-sirach-documents.xml` | Les bulletins municipaux en PDF (« Bulletin municipal n°35 Juillet 2026 ») |
 | Vigilance météo · Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/vigilance-66.xml` | La vigilance Météo-France du département, aujourd'hui et demain : une entrée par phénomène et par couleur, à partir du jaune (« Vigilance orange vent · vendredi 18 décembre »). **Vide quand tout est vert.** |
 | Crues de la Têt | `https://auborddulit.github.io/flux-conflent/crues-tet.xml` | Une entrée à chaque changement de couleur de la vigilance crues du tronçon « Têt » (« Crues de la Têt : vigilance jaune », puis « retour au vert »), avec la dernière hauteur d'eau à Marquixanes, juste en aval de Prades. Les 10 derniers changements. **Vide tant que la Têt est restée au vert.** |
 | Feux de forêt · Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/feux-66.xml` | En saison (juin à septembre) : le danger de feux du département pour demain et après-demain, à partir de « modéré » (« Danger de feux : très élevé demain (samedi 18 juillet) »), et les interdictions d'accès au massif du Conflent, orange et rouge (« Massif du Conflent : accès interdit demain »). Une entrée quand le niveau change ; tant qu'il reste le même, l'entrée s'allonge. **Vide hors saison et quand le danger est faible.** |
+
+## Flux d'origine
+
+Ces sites ont déjà un vrai flux RSS : la fabrique ne le refait pas, il suffit de le suivre.
+
+| Site | Flux | Remarque (relevé du 18/12/2026) |
+|---|---|---|
+| Mairie de Vinça | `https://mairiedevinca.fr/feed/` | Actualités, à jour |
+| Mairie de Los Masos | `https://mairiedelosmasos.fr/feed/` | Actualités, à jour |
+| Mairie de Ria-Sirach | `https://riasirach.fr/feed/` | Actualités, rares |
+| Mairie de Ria-Sirach · agenda | `https://riasirach.fr/events/feed/` | Les événements à venir |
+| Mairie de Marquixanes | `https://marquixanes.fr/feed/` | Vide : le site ne publie pas d'actualités |
+| Mairie de Marquixanes · agenda | `https://marquixanes.fr/evenements/feed/` | Vide pour l'instant |
+| Vernet-les-Bains · lettre d'information | `https://newsletter-vernetlesbains.blogspot.com/feeds/posts/default` | Flux Atom de la lettre d'information de la commune. Le site de la mairie est en refonte : on attend le nouveau. |
 
 ## Comment ça marche
 

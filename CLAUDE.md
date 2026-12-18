@@ -51,6 +51,11 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    Molitg-les-Bains, Villefranche-de-Conflent, Estoher, Nyer, Casteil, Arboussols, Escaro, Fontpédrouse,
    Campôme, Baillestavy, Py, Nohèdes, Tarerach, Valmanya, Oreilla (adresses dans la demande de la personne
    du 18/12/2026). Déjà faits : Fillols, Prades. Déjà en RSS : CC Conflent Canigó, Catllar.
+   **Premier lot (demande n° 7)** : Vinça, Los Masos, Ria-Sirach (actualités et agenda) et Marquixanes ont un vrai
+   flux (README, « Flux d'origine ») ; fabriqués en plus, à la demande de la personne : comptes rendus de
+   Marquixanes et bulletins de Ria-Sirach. Vernet-les-Bains : site en refonte, **à reprendre** quand le nouveau
+   site sera sur https://www.vernet-les-bains.fr/ (on n'a noté que le flux de sa lettre d'information). Lot
+   suivant : Corneilla-de-Conflent, Fuilla, Joch, Olette, Codalet.
 4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
    officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
@@ -181,3 +186,22 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - Préfecture, pour plus tard (étape 4) : arrêté sur l'emploi du feu (page « 3. L'emploi du feu », mise à jour le
   24/11/2025) et plan départemental de protection des forêts contre les incendies (page « 1. Le risque feu de
   forêt », PDF publiés le 13/11/2026). Pas de flux RSS trouvé sur le site de la préfecture.
+
+### Sites des communes (étape 3)
+
+- Pour trouver un vrai flux : relever la page d'accueil ; le relevé montre les `<link alternate>` de l'en-tête.
+  WordPress : `/feed/` ; agenda « The Events Calendar » : `/evenements/feed/` ; « Modern Events Calendar » :
+  `/events/feed/`. Vérifier que le flux a des entrées récentes (un flux vide ou figé ne suffit pas toujours).
+- Vinça (mairiedevinca.fr), Los Masos (mairiedelosmasos.fr), Ria-Sirach (riasirach.fr), Marquixanes
+  (marquixanes.fr) : WordPress, `robots.txt` sans interdiction.
+- Marquixanes : mentions légales vides (page sans texte). Comptes rendus sur `/comptes-rendus-du-conseil/`,
+  extension dFlip : le PDF est dans le `<script>` qui suit chaque `a._df_thumb` ; certains n'ont pas de titre
+  (« Ouvrir le document »), on prend alors le nom du fichier. Bulletins dans « Le kiosque » de l'accueil (non lus).
+- Ria-Sirach : pas de mentions légales (le lien du pied de page mène à une page 404 d'un autre site). Bulletins
+  sur `/bulletin/` (Elementor, `li.elementor-icon-list-item a`), deux par an ; le guid vient du numéro, car le site
+  redépose d'anciens bulletins sous une nouvelle adresse.
+- Vernet-les-Bains : https://www.vernet-les-bains.fr/ annonce un site « en cours de refonte » et renvoie au site
+  Jimdo https://mairie-vernet-les-bains.jimdofree.com/ (l'adresse `.jimdo.com` du cahier des charges ne répond
+  plus). Le Jimdo a des pages « Arrêtés et décisions », « Délibérations du C. M. », « Conseil Municipal & CR »
+  (PDF dans `/app/download/`, permis par son `robots.txt`, `Crawl-Delay: 5`) et une page « Panneau Pocket »
+  (**ne jamais la lire**). Mentions légales Jimdo (`/about/`) : seulement l'adresse de la mairie.
