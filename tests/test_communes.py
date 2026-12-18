@@ -332,5 +332,52 @@ class Baillestavy(unittest.TestCase):
         self.assertEqual(len(garder([nouveau], nouveau, None)), 1)  # même procès-verbal : pas de doublon
 
 
+# Py (dossier listé par le serveur), Nohèdes et Oreilla : pages réduites à la forme relevée le 18/12/2026.
+PY = """<html><body><h1>Index of /COMPTE_PDF</h1><pre><a href="/">Parent Directory</a>
+<a href="2025-11-24%20crCM.pdf">2025-11-24 crCM.pdf</a> 2026-02-09 14:22 181K
+<a href="2026-12-17%20convocCM.pdf">2026-12-17 convocCM.pdf</a> 2026-12-10 10:00 90K
+<a href="autre%20document.pdf">autre document.pdf</a></pre></body></html>"""
+NOHEDES = """<html><body><div class="mod-text"><p><a href="/mbFiles/documents/arretes/arrete-circulation-14102026.pdf">
+Arrêté temporaire de circulation</a></p><p>7)Soutien du projet</p>
+<a class="mbDlFile" href="/mbFiles/documents/deliberations/soutien-du-projet.pdf">/mbFiles/documents/deliberations/soutien-du-projet.pdf?toReplace</a>
+</div></body></html>"""
+OREILLA = """<html><body><div id="m2424" class="module text"><p class="bodytext"><span>BULLETINS MUNICIPAUX</span></p></div>
+<a id="m4142" class="module button" href="/uploads/ZL49VlG9/Bulletinmunicipaln1.pdf"><span class="buttonLabel">Bulletin municipal n°1</span></a>
+<a id="m3608" class="module button"><span class="buttonLabel">Bulletin municipal n°4</span></a>
+<a id="m1720" class="module button" href="/uploads/6yoyZeqA/Convocation.pdf"><span class="buttonLabel">Conseil Municipal 20 mars 2026</span></a>
+<a id="m2257" class="module button" href="/uploads/6yoyZeqA/Convocation.pdf"><span class="buttonLabel">Compte-rendu 20 mars 2026</span></a>
+<a id="m3363" class="module button" href="/uploads/vWJPS2cc/PV20260527.pdf"><span class="buttonLabel">Compte-rendu conseil Municipal 27 mai 2026</span></a>
+</body></html>"""
+
+
+class PyNohedesOreilla(unittest.TestCase):
+    def test_py(self):
+        lire = lecteurs.liste_pdf("py", "Comptes rendus", zone="body", titre=lecteurs.py_document)
+        e = lire(PY, "http://mairiedepy.free.fr/COMPTE_PDF/")
+        self.assertEqual([x["titre"] for x in e], ["Compte rendu du conseil municipal du 24/11/2025",
+                                                   "Convocation au conseil municipal du 17/12/2026",
+                                                   "Autre document"])
+        self.assertEqual(e[0]["lien"], "http://mairiedepy.free.fr/COMPTE_PDF/2025-11-24%20crCM.pdf")
+
+    def test_nohedes_lien_qui_affiche_son_adresse(self):
+        e = lecteurs.liste_pdf("nohedes", "Délibérations", zone="body")(NOHEDES, "http://www.nohedes.fr/actes-reglementaires/deliberations.html")
+        self.assertEqual([x["titre"] for x in e], ["Arrêté temporaire de circulation", "Soutien du projet"])
+        self.assertEqual(e[1]["lien"], "http://www.nohedes.fr/mbFiles/documents/deliberations/soutien-du-projet.pdf")
+
+    def test_nohedes_sans_les_declarations_prealables(self):
+        page = """<html><body><a href="/a/arrete-dp06612223g0006-dupont.pdf">Arrete dp06612223g0006 dupont</a>
+<a href="/a/arrete-dp24g0001-durand.pdf">Non opposition à une déclaration préalable</a>
+<a href="/a/dp-facades-martin.pdf">/a/dp-facades-martin.pdf</a>
+<a href="/a/arrete-restriction-eau.pdf">Arrêté restriction eau</a></body></html>"""
+        lire = lecteurs.liste_pdf("nohedes", "Arrêtés", zone="body", exclure=lecteurs.NOHEDES_URBANISME)
+        self.assertEqual([x["titre"] for x in lire(page, "http://www.nohedes.fr/x.html")], ["Arrêté restriction eau"])
+
+    def test_oreilla(self):
+        lire = lecteurs.liste_pdf("oreilla", "Documents", zone="body", titre=lecteurs.oreilla_document)
+        e = lire(OREILLA, "https://www.commune-oreilla.fr/infos-municipale")
+        self.assertEqual([x["titre"] for x in e], ["Bulletin municipal n°1", "Convocation · Conseil Municipal 20 mars 2026",
+                                                   "Compte-rendu conseil Municipal 27 mai 2026"])
+
+
 if __name__ == "__main__":
     unittest.main()
