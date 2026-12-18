@@ -2,6 +2,7 @@
 """Relevé : télécharge les pages des sources et affiche leur structure
 (balises, classes, textes courts, liens) dans le journal, pour régler la lecture.
 Une page en erreur est signalée et le relevé passe à la suivante."""
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -20,6 +21,8 @@ class Plan(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "script" and a.get("src"):
+            self.lignes.append("  " * len(self.pile) + f"<script src={a['src'][:300]}>")
         if tag in SKIP:
             self.skip += 1
             return
@@ -56,6 +59,9 @@ class Plan(HTMLParser):
 
     def handle_data(self, data):
         if self.skip:
+            # Dans un script : seulement les adresses qu'il appelle
+            for adresse in re.findall(r"[\"'`]((?:https?://|/)[^\"'`\s]{3,300})[\"'`]", data):
+                self.lignes.append("  " * len(self.pile) + "[adresse dans un script] " + adresse)
             return
         t = " ".join(data.split())
         if t:
