@@ -89,7 +89,7 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
 
 Demandes de l'appli (`auborddulit/mairie-poppins`, `docs/demandes-flux-conflent.md`) :
 - **Demande A** (demande n° 17) : rubrique, type, commune et dates écrits dans chaque entrée (voir « Rangement »).
-- **Demande B** (demande n° 18) : catalogue `catalogue.json` des flux (`catalogue.py`), validé par la personne le
+- **Demande B** (demande n° 19) : catalogue `catalogue.json` des flux (`catalogue.py`), validé par la personne le
   18/12/2026, avec les codes de toutes les communes du département pour l'agenda de l'office de tourisme.
 
 ## Voir une page
