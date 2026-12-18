@@ -263,5 +263,74 @@ class Nyer(unittest.TestCase):
         self.assertEqual(e[0]["extrait"], "")
 
 
+# Arboussols (site Neopse), réduit à la forme relevée le 18/12/2026 (textes inventés).
+ARBOUSSOLS_ACTUS = """<html><body><div class="main-content"><div class="card card-list">
+<div class="card-button"><a class="card-button" href="/fr/nw/2437996/2838916/la-cabane"></a></div>
+<div class="card-body"><div class="col-lg"><a href="/fr/nw/2437996/2838916/la-cabane"><h2 class="card-title h5">La cabane</h2></a>
+<a href="/fr/nw/2437996/2838916/la-cabane"><p class="card-text">Un texte qu'on ne reprend pas</p></a></div></div></div>
+<div class="card card-list"><div class="card-body"><a href="/fr/nw/2437996/2839033/plantations"><h2 class="card-title">Plantations</h2></a></div></div>
+</div></body></html>"""
+ARBOUSSOLS_CR = """<html><body><table class="table"><thead><tr><th>Date</th><th>Nom</th></tr></thead><tbody>
+<tr class="eLink"><td>26/03/2026</td><td><a href="/fr/rp/2438425/851983/compte-rendu-du-20-mars-2026-4">
+<p class="text-decoration mb-0">Compte-rendu du Conseil municipal du 20 mars 2026</p></a></td></tr>
+<tr class="eLink"><td>22/12/2025</td><td><a href="/fr/rp/2438425/829701/compte-rendu-du-18-decembre-2025">
+<p>Compte-rendu du Conseil municipal du 18 décembre 2025</p></a></td></tr></tbody></table></body></html>"""
+ARBOUSSOLS_GAZETTE = """<html><body><div class="dynamicContent"><div class="row"><div class="col-sm-4"><img src="a.jpg"></div>
+<div class="col-sm-8"><h3>La Gazette n°1</h3><p>Juillet 2026</p><div class="info-background"><div class="text_bloc">
+<p class="title">À lire</p><div class="listAtt"><p class="mb-0">
+<a class="text-decoration" href="https://api.neopse.com/rest/site/files/download/2296311">gazette.pdf (PDF - 565.1 Ko)</a>
+</p></div></div></div></div></div>
+<div class="row"><div class="col-sm-8"><h3>Sans fichier</h3><p>Mai 2020</p></div></div></div></body></html>"""
+
+# Baillestavy (même fabricant que Fillols), réduit à la forme relevée le 18/12/2026 (textes inventés).
+BAILLESTAVY = """<html><body><div id="divContent" class="column"><h1>Compte rendu du Conseil Municipal</h1>
+<p class="intro"><div><br><strong><u>Procès verbal du conseil municipal du 09 décembre 2026</u></strong><br>
+Le mercredi 09 décembre 2026 à 18 heures 30, le conseil s'est réuni à la mairie. Secrétaire : une personne.<br>
+<strong>Ordre du jour</strong></div></p></div><div id="divFoto"></div></body></html>"""
+
+
+class Arboussols(unittest.TestCase):
+    def test_actualites(self):
+        e = lecteurs.neopse_actualites("arboussols")(ARBOUSSOLS_ACTUS, "https://arboussols.fr/fr/nw/2437996/actualites-1580")
+        self.assertEqual([x["titre"] for x in e], ["La cabane", "Plantations"])
+        self.assertEqual(e[0]["guid"], "arboussols-actu-2838916")
+        self.assertEqual(e[0]["lien"], "https://arboussols.fr/fr/nw/2437996/2838916/la-cabane")
+        self.assertEqual(e[0]["extrait"], "")
+
+    def test_comptes_rendus(self):
+        e = lecteurs.neopse_comptes_rendus("arboussols")(ARBOUSSOLS_CR, "https://arboussols.fr/fr/rp/2438425/comptes-rendus-184")
+        self.assertEqual([x["titre"] for x in e], ["Compte-rendu du Conseil municipal du 20 mars 2026",
+                                                   "Compte-rendu du Conseil municipal du 18 décembre 2025"])
+        self.assertEqual(e[0]["guid"], "arboussols-compte-rendu-851983")
+
+    def test_gazette(self):
+        e = lecteurs.neopse_publications("arboussols", "La gazette")(ARBOUSSOLS_GAZETTE, "https://arboussols.fr/fr/rb/2003588/la-gazette-5")
+        self.assertEqual([x["titre"] for x in e], ["La Gazette n°1 · Juillet 2026"])
+        self.assertEqual(e[0]["lien"], "https://api.neopse.com/rest/site/files/download/2296311")
+        self.assertEqual(e[0]["guid"], "arboussols-publication-2296311")
+
+
+class Baillestavy(unittest.TestCase):
+    URL = "https://www.baillestavy.fr/comptes-rendus-du-conseil-municipal/la-mairie/compte-rendu-du-conseil-municipal/fr"
+
+    def test_dernier_proces_verbal(self):
+        e = lecteurs.baillestavy_proces_verbal(BAILLESTAVY, self.URL)
+        self.assertEqual(len(e), 1)
+        self.assertEqual(e[0]["titre"], "Procès verbal du conseil municipal du 09 décembre 2026")
+        self.assertEqual(e[0]["extrait"], "Le mercredi 09 décembre 2026 à 18 heures 30, le conseil s'est réuni à la mairie.")
+        self.assertEqual(e[0]["lien"], self.URL)
+
+    def test_page_changee(self):
+        self.assertEqual(lecteurs.baillestavy_proces_verbal("<html><body><p>Rien</p></body></html>", self.URL), [])
+
+    def test_historique(self):
+        nouveau = lecteurs.baillestavy_proces_verbal(BAILLESTAVY, self.URL)
+        ancien = dict(nouveau[0], guid="baillestavy-proces-verbal-ancien", titre="Procès verbal du 1er octobre 2026")
+        garder = lecteurs.garder_historique(20)
+        self.assertEqual([x["titre"] for x in garder([nouveau], [ancien], None)],
+                         ["Procès verbal du conseil municipal du 09 décembre 2026", "Procès verbal du 1er octobre 2026"])
+        self.assertEqual(len(garder([nouveau], nouveau, None)), 1)  # même procès-verbal : pas de doublon
+
+
 if __name__ == "__main__":
     unittest.main()

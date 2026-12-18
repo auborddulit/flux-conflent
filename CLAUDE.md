@@ -62,8 +62,11 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    les décisions du maire, dont les titres citent des locataires) et les actualités et procès-verbaux de Nyer (sans
    extrait). **Molitg-les-Bains : pas ajouté** (ses mentions légales interdisent même de mettre un lien vers le
    site sans autorisation ; choix de la personne le 18/12/2026). Estoher : « site en construction » ; Casteil
-   (casteil.fr) : délai dépassé à chaque essai ; Olette : toujours 503. **Les trois sont à reprendre.** Lot
-   suivant : Arboussols, Escaro, Fontpédrouse, Campôme, Baillestavy.
+   (casteil.fr) : délai dépassé à chaque essai ; Olette : toujours 503. **Les trois sont à reprendre.** 
+   **Quatrième lot (demande n° 11)** : Fontpédrouse a un vrai flux (README) ; fabriqués : actualités, comptes
+   rendus et gazette d'Arboussols (sans extrait), PDF de Campôme, procès-verbaux de Baillestavy. **Escaro : pas
+   ajouté** (mentions légales : tout usage autre que personnel, « notamment par extraction », est interdit ; choix
+   de la personne le 18/12/2026). Lot suivant : Py, Nohèdes, Tarerach, Valmanya, Oreilla.
 4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
    officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
@@ -242,3 +245,17 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - Nyer (mairie-nyer.com, site Leguide66) : `robots.txt` interdit `/blog/` et `/wp-content/` à tous ; mentions
   légales : reproduction des textes interdite → `sans_extrait`. `actualites.html` et
   `vie-municipale-proces-verbaux.html` : des `li.item` avec des balises `<titre>`, `<texte>`, `<url>`, `<date>`.
+- Arboussols et Escaro : sites Neopse (« Réseau des communes »). Adresses du type `/fr/nw/<rubrique>/<fiche>/…`
+  (actualités, div.card), `/fr/rp/…` (comptes rendus : tableau `tr.eLink`), `/fr/rb/…` (pages, ex. la gazette :
+  blocs `div.col-sm-8` avec h3, date et fichiers `https://api.neopse.com/rest/site/files/download/<n>`). L'agenda
+  se charge par script (vide au relevé). Arboussols a un lien « panneaupocket » dans son menu : **ne jamais le
+  lire**. Mentions légales d'Arboussols : œuvres protégées, sans interdiction de réutilisation → `sans_extrait`.
+  Escaro : `robots.txt` qui ne vise que des robots nommés, mais mentions légales qui interdisent l'extraction.
+- Fontpédrouse (WordPress.com) : `/feed/` à jour (comptes rendus en articles) ; reproduction interdite sans
+  autorisation.
+- Campôme (WordPress) : `/index.php/feed/` vide ; reproduction interdite sans autorisation → titres et liens des
+  PDF. La page `/index.php/bulletins-municipaux/` contient en fait les arrêtés ; les gazettes sont sur
+  `/index.php/gazettes/` (la dernière est d'abord sur l'accueil). Pas de `robots.txt` (404).
+- Baillestavy (même fabricant que Fillols : contenu dans `#divContent`) : `robots.txt` interdit `/userdata/` (les
+  fichiers ; on n'y lit rien) ; pas de mentions légales. Actualités et calendrier vides ; la page du conseil
+  montre seulement le dernier procès-verbal en entier → assembleur `garder_historique(20)`. Bulletin arrêté en 2019.

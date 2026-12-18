@@ -177,6 +177,48 @@ SOURCES = [
         ],
     },
     {
+        "id": "arboussols",
+        "nom": "Mairie d'Arboussols",
+        "site": "https://arboussols.fr/fr/",
+        "description": "Les actualités, les comptes rendus (délibérations, arrêtés, procès-verbaux) et la gazette "
+                       "d'arboussols.fr : titre et lien seulement (non officiel).",
+        "sans_extrait": True,
+        "pages": [
+            ("Arboussols · actualités", "https://arboussols.fr/fr/nw/2437996/actualites-1580", lecteurs.neopse_actualites("arboussols")),
+            ("Arboussols · comptes rendus", "https://arboussols.fr/fr/rp/2438425/comptes-rendus-184",
+             lecteurs.neopse_comptes_rendus("arboussols")),
+            ("Arboussols · la gazette", "https://arboussols.fr/fr/rb/2003588/la-gazette-5",
+             lecteurs.neopse_publications("arboussols", "La gazette")),
+        ],
+    },
+    {
+        "id": "campome-documents",
+        "nom": "Mairie de Campôme · documents",
+        "site": "https://campome.com/",
+        "description": "Les PDF publiés par campome.com : délibérations du conseil municipal, arrêtés, gazette "
+                       "(non officiel).",
+        "pages": [
+            ("Campôme · conseils municipaux", "https://campome.com/index.php/comptes-rendus-de-conseils-municipaux/",
+             lecteurs.liste_pdf("campome", "Conseils municipaux", zone="div.entry-content")),
+            ("Campôme · arrêtés", "https://campome.com/index.php/bulletins-municipaux/",
+             lecteurs.liste_pdf("campome", "Arrêtés", zone="div.entry-content")),
+            ("Campôme · gazettes", "https://campome.com/index.php/gazettes/", lecteurs.liste_pdf("campome", "Gazette", zone="div.entry-content")),
+            ("Campôme · accueil", "https://campome.com/", lecteurs.liste_pdf("campome", "Gazette", zone="div.entry-content")),
+        ],
+    },
+    {
+        "id": "baillestavy",
+        "nom": "Mairie de Baillestavy",
+        "site": "https://www.baillestavy.fr/",
+        "description": "Les procès-verbaux du conseil municipal de baillestavy.fr, à mesure qu'ils paraissent (non officiel).",
+        "assembler": lecteurs.garder_historique(20),  # la page ne montre que le dernier procès-verbal
+        "pages": [
+            ("Baillestavy · conseil municipal",
+             "https://www.baillestavy.fr/comptes-rendus-du-conseil-municipal/la-mairie/compte-rendu-du-conseil-municipal/fr",
+             lecteurs.baillestavy_proces_verbal),
+        ],
+    },
+    {
         "id": "vigilance-66",
         "nom": "Vigilance météo · Pyrénées-Orientales",
         "site": "https://vigilance.meteofrance.fr/fr/pyrenees-orientales",
