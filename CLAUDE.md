@@ -339,7 +339,8 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   PDF. En haut : « Liste des délibérations examinées par le Conseil », des dates « 19.11.2026 » liées à un PDF. Les
   identifiants `066-200049211-…-DE` ne sont que dans les PDF. Guid = numéro (« 3 34-26 » → `334-26`).
 - Vie privée : un objet qui nomme une personne (« Madame … », « MR … », « Projet de Prénom Nom », « (Prénom Nom) ») devient
-  « Délibération 277-26 » (le PDF reste lié). Les élus nommés le sont surtout dans les arrêtés, non lus.
+  « Délibération 277-26 » (le PDF reste lié). Un élu nommé dans sa fonction (« 2eme VP Prénom NOM ») reste : choix
+  de la personne le 18/12/2026.
 - Autres pages, non lues : arrêtés (`/copie-de-arr%C3%AAt%C3%A9s`, des noms de personnes dans les titres),
   délibérations de l'EPIC tourisme (`/copie-de-d%C3%A9lib%C3%A9rations-2024`, site Jimdo intégré), ordres du jour
   (`/ordre-du-jour`), procès-verbaux (`/conseils`).
