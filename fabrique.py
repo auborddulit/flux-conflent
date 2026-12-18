@@ -35,6 +35,8 @@ ATOM = "http://www.w3.org/2005/Atom"
 ET.register_namespace("media", MEDIA)
 ET.register_namespace("atom", ATOM)
 
+TITRES_CORNEILLA = ("h1", "h2", "h3", "h4", "h5")  # ses séances sont sous des h5
+
 SOURCES = [
     {
         "id": "fillols",
@@ -113,12 +115,12 @@ SOURCES = [
                        "décisions du maire (non officiel).",
         "pages": [
             ("Corneilla-de-Conflent · délibérations", "https://corneilladeconflent.fr/deliberation/",
-             lecteurs.dflip_documents("corneilla", "Délibérations")),
+             lecteurs.dflip_documents("corneilla", "Délibérations", TITRES_CORNEILLA)),
             ("Corneilla-de-Conflent · procès-verbaux", "https://corneilladeconflent.fr/proces-verbal/",
-             lecteurs.dflip_documents("corneilla", "Procès-verbaux")),
-            ("Corneilla-de-Conflent · arrêtés", "https://corneilladeconflent.fr/arretes/", lecteurs.dflip_documents("corneilla", "Arrêtés")),
+             lecteurs.dflip_documents("corneilla", "Procès-verbaux", TITRES_CORNEILLA)),
+            ("Corneilla-de-Conflent · arrêtés", "https://corneilladeconflent.fr/arretes/", lecteurs.dflip_documents("corneilla", "Arrêtés", TITRES_CORNEILLA)),
             ("Corneilla-de-Conflent · décisions du maire", "https://corneilladeconflent.fr/decisions-du-maire/",
-             lecteurs.dflip_documents("corneilla", "Décisions du maire")),
+             lecteurs.dflip_documents("corneilla", "Décisions du maire", TITRES_CORNEILLA)),
         ],
     },
     {

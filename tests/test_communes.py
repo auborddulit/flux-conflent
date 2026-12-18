@@ -193,6 +193,28 @@ class Corneilla(unittest.TestCase):
         self.assertEqual(e[2]["categorie"], "Délibérations")
 
 
+CORNEILLA_SEANCES = """<html><body><div class="et_pb_accordion">
+<div class="et_pb_toggle"><h5 class="et_pb_toggle_title">Séance du 15 décembre 2026</h5><div class="et_pb_toggle_content">
+<p><a class="_df_thumb" id="df_1" href="#">DE_055_2026 Suppression de postes</a></p>
+<script>var option_df_1 = {"source":"https:\\/\\/corneilladeconflent.fr\\/wp-content\\/uploads\\/2026\\/12\\/DE_055_2026.pdf"};</script>
+<p><a class="_df_thumb" id="df_2" href="#">LISTE DES DELIBERATIONS</a></p>
+<script>var option_df_2 = {"source":"https:\\/\\/corneilladeconflent.fr\\/wp-content\\/uploads\\/2026\\/12\\/liste-15.12.26.pdf"};</script>
+<p><a class="_df_thumb" id="df_3" href="#">Ouvrir le Book</a></p>
+<script>var option_df_3 = {"source":"https:\\/\\/corneilladeconflent.fr\\/wp-content\\/uploads\\/2026\\/12\\/PV_15_12_2026.pdf"};</script>
+</div></div></div></body></html>"""
+
+
+class CorneillaSeances(unittest.TestCase):
+    def test_titres_vagues_avec_la_seance(self):
+        lire = lecteurs.dflip_documents("corneilla", "Délibérations", ("h1", "h2", "h3", "h4", "h5"))
+        e = lire(CORNEILLA_SEANCES, "https://corneilladeconflent.fr/deliberation/")
+        self.assertEqual([x["titre"] for x in e], [
+            "DE_055_2026 Suppression de postes",
+            "Liste des délibérations · Séance du 15 décembre 2026",
+            "Conseil municipal Séance du 15 décembre 2026 · PV 15 12 2026",
+        ])
+
+
 class Codalet(unittest.TestCase):
     def test_bulletin_seulement(self):
         lire = lecteurs.liste_pdf("codalet", "Codalet Infos", zone="body", titre=lecteurs.codalet_bulletin)

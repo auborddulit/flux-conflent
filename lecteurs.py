@@ -181,16 +181,23 @@ def prades_info(html: str, url: str) -> list[dict]:
 
 
 # ------------------------------------------------- Pages de PDF (plusieurs communes)
-def _rubrique(noeud) -> str:
+TITRES_RUBRIQUE = ("h1", "h2", "h3", "h4")
+# Titres de document qui ne disent pas de quoi il s'agit : on y ajoute la rubrique (« Séance du … »).
+TITRE_VAGUE = re.compile(r"(liste des? d[ée]lib[ée]rations?|ordre du jour|ouvrir le (document|book))", re.I)
+
+
+def _rubrique(noeud, titres=TITRES_RUBRIQUE) -> str:
     """Le titre (h1 à h4) qui précède un lien dans la page : « Procès Verbaux 2026 », « 2025 »…"""
-    titre = noeud.find_previous(["h1", "h2", "h3", "h4"])
+    titre = noeud.find_previous(list(titres))
     return propre(titre.get_text(" ")) if titre else ""
 
 
-def dflip_documents(prefixe: str, categorie: str):
+def dflip_documents(prefixe: str, categorie: str, titres=TITRES_RUBRIQUE):
     """Pages WordPress avec l'extension dFlip (Marquixanes, Corneilla-de-Conflent) : pour chaque document un
     lien a._df_thumb#df_<n>, suivi d'un <script> qui contient l'adresse du PDF (« https:\\/\\/…pdf »).
-    Sans titre, le lien dit « Ouvrir le document » : on prend alors la rubrique et le nom du fichier."""
+    Sans titre, le lien dit « Ouvrir le document » : on prend alors la rubrique et le nom du fichier.
+    Un titre vague (« LISTE DES DELIBERATIONS ») reçoit la rubrique : « Liste des délibérations · Séance du … ».
+    `titres` : les balises des rubriques (Corneilla range ses séances sous des h5)."""
 
     def lire(html: str, url: str) -> list[dict]:
         soup = BeautifulSoup(html, "html.parser")
@@ -209,10 +216,13 @@ def dflip_documents(prefixe: str, categorie: str):
                 continue
             vus.add(lien)
             titre = propre(a.get_text(" "))
-            if not titre or titre.lower() == "ouvrir le document":
-                rubrique = _rubrique(a)
+            if not titre or re.fullmatch(r"ouvrir le (document|book)", titre, re.I):
+                rubrique = _rubrique(a, titres)
                 nom = re.sub(r"[-_]+", " ", source.rsplit("/", 1)[-1][:-4])
                 titre = f"Conseil municipal{' ' + rubrique if rubrique else ''} · {nom}"
+            elif TITRE_VAGUE.fullmatch(titre):
+                rubrique = _rubrique(a, titres)
+                titre = titre.capitalize().replace("deliberation", "délibération") + (f" · {rubrique}" if rubrique else "")
             entrees.append({
                 "guid": f"{prefixe}-document-{empreinte(lien)}",
                 "titre": titre[:1].upper() + titre[1:],
