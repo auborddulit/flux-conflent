@@ -1,4 +1,6 @@
+import contextlib
 import datetime as dt
+import io
 import os
 import sys
 import unittest
@@ -125,6 +127,14 @@ EV, DC = "{http://purl.org/rss/1.0/modules/event/}", "{http://purl.org/dc/elemen
 class Rangement(unittest.TestCase):
     """Rubrique, type, commune et dates écrits dans chaque entrée (demande A de Mairie Poppins)."""
 
+    def setUp(self):
+        # les avertissements « catégorie inconnue » des essais ne doivent pas s'afficher dans la fabrication
+        self.journal = io.StringIO()
+        sortie = contextlib.redirect_stdout(self.journal)
+        sortie.__enter__()
+        self.addCleanup(sortie.__exit__, None, None, None)
+        fabrique._inconnues.clear()
+
     def test_categories_dans_l_ordre(self):
         e = lecteurs.fillols_calendrier(CALENDRIER, "https://www.fillols.fr/calendrier/le-village/fr")
         item = item_de(fabrique.ecrire_flux(source("fillols"), e, {}, MAINTENANT), "fillols-calendrier-loto")
@@ -172,6 +182,7 @@ class Rangement(unittest.TestCase):
         self.assertEqual(fabrique.ranger(documents, entree("Compte rendu du 2 mars", "Divers")), ("documents", "conseil"))
         self.assertEqual(fabrique.ranger(documents, entree("Plan du village", "Divers")), ("documents", "autres"))
         self.assertEqual(fabrique.ranger(annonces, entree("Plan du village", "Divers")), ("annonces", None))
+        self.assertEqual(self.journal.getvalue().count("catégorie inconnue « Divers »"), 2)  # une fois par source
 
     def test_pas_de_commune(self):
         for identifiant in ("cc-conflent-canigo-actes", "parc-pyrenees-catalanes-agenda", "prefecture-66",
