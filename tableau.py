@@ -170,7 +170,9 @@ def page_principale(etat: dict, maintenant: dt.datetime) -> str:
         corps.append(f'<li class="{"" if ok else "panne"}"><a class="ligne" href="tableau/{e(p["id"])}.html">'
                      f'{icone("ok" if ok else "panne")}<div>{e(p["nom"])}<div class="info">{info}</div></div>'
                      f'<span class="fin">{ETATS[p["etat"]]}</span>{icone("chevron")}</a></li>')
-    corps.append(f'</ul><h2>Les {len(etat["fabrications"])} dernières fabrications</h2><div class="carte histo">')
+    n = len(etat["fabrications"])
+    titre_histo = "La dernière fabrication" if n == 1 else f"Les {n} dernières fabrications"
+    corps.append(f'</ul><h2>{titre_histo}</h2><div class="carte histo">')
     for f in etat["fabrications"]:
         moment = dt.datetime.fromisoformat(f["quand"]).astimezone(PARIS)
         corps.append(f'<div class="{"" if f["ok"] else "panne"}">{icone("ok" if f["ok"] else "panne")}<span class="sr">{"" if f["ok"] else "en panne "}</span>'

@@ -61,6 +61,7 @@ class Textes(unittest.TestCase):
             self.assertIn("1 page à regarder", principal)
             self.assertIn("Loto &lt;b&gt;", principal)
             self.assertIn("le site ne répond pas", principal)
+            self.assertIn("La dernière fabrication", principal)
             self.assertTrue((Path(d) / "tableau" / "a.html").exists())
             self.assertTrue((Path(d) / "etat.json").exists())
 
