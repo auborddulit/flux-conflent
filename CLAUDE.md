@@ -73,6 +73,9 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    construction), Casteil (délai dépassé), Olette (503), Vernet-les-Bains (nouveau site).
 4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
    officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
+   **En cours (demande n° 13)** : `prefecture-66.xml` = tous les communiqués de presse, le point sécheresse et les
+   recueils des actes administratifs (choix de la personne le 18/12/2026). La sous-préfecture de Prades n'a pas
+   d'actualités (page d'adresse et d'horaires seulement).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
    départementales du Conflent) : flux officiel d'abord, sinon flux fabriqué.
 6. Délibérations de la CC Conflent Canigó → `cc-conflent-canigo-actes.xml` : les PDF (identifiants du type
@@ -277,3 +280,19 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   ne pas suivre ses liens.
 - Oreilla (site Orange « visibilité ») : tous droits réservés ; PDF sur `/infos-municipale` (boutons
   `a.module.button`, certains sans adresse) ; une convocation est titrée par la date du conseil.
+
+### Préfecture des Pyrénées-Orientales (`prefecture-66.xml`)
+
+- Site pyrenees-orientales.gouv.fr (eZ Publish, système de design de l'État) : pas de `robots.txt` (404), pas de flux
+  annoncé ; `/rss/feed/…` répond 401 (pas public). Mentions légales : Licence Ouverte Etalab 2.0 (sauf logos,
+  contenus de tiers, données personnelles) ; liens libres.
+- Communiqués rangés par mois : `/Actualites/Communique-de-presse/Annee-2026/Decembre-2026` (mois sans accent :
+  Fevrier, Aout, Decembre). Cartes `div.fr-card`, lien `a.fr-card__link`, « Publié le jj/mm/aaaa », pas de résumé.
+  On lit le mois en cours (absent = rien) et le mois d'avant ; l'assembleur `garder_historique(80)` garde le reste.
+- Sécheresse : page « Point sur la situation et sur les restrictions d'usages de l'eau », étiquette `.fr-tag`
+  « Mis à jour le jj/mm/aaaa » ; une entrée par mise à jour. Ses ~200 PDF ne sont pas repris.
+- Recueil des actes administratifs : `/Publications/Le-recueil-des-actes-administratifs/Annee-AAAA`, liens
+  `a.fr-link--download` vers `/contenu/telechargement/<n>/<n>/file/….pdf` (« PDF - 14,72 Mb - 18/12/2026 »). En
+  janvier, la page de l'année absente n'est pas une panne.
+- La page de la sous-préfecture de Prades (`/Services-de-l-Etat/Prefecture-et-sous-prefectures/Sous-prefecture-de-Prades`)
+  ne donne que l'adresse et les horaires.

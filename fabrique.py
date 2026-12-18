@@ -255,6 +255,28 @@ SOURCES = [
         ],
     },
     {
+        "id": "prefecture-66",
+        "nom": "Préfecture des Pyrénées-Orientales",
+        "site": "https://www.pyrenees-orientales.gouv.fr/",
+        "description": "Les communiqués de presse, les mises à jour du point sécheresse et les recueils des actes "
+                       "administratifs de la préfecture des Pyrénées-Orientales (non officiel). Source : préfecture "
+                       "des Pyrénées-Orientales, Licence Ouverte Etalab 2.0.",
+        # Les communiqués du mois d'avant et les anciens points sécheresse quittent les pages lues : on les garde.
+        "assembler": lecteurs.garder_historique(80),
+        "pages": [
+            ("Préfecture · communiqués du mois", lecteurs.adresse_communiques(0), lecteurs.prefecture_communiques,
+             {"absent_normal": True}),
+            ("Préfecture · communiqués du mois d'avant", lecteurs.adresse_communiques(-1),
+             lecteurs.prefecture_communiques),
+            ("Préfecture · sécheresse",
+             f"{lecteurs.PREFECTURE_66}/Actions-de-l-Etat/Environnement-eau-risques-naturels-et-technologiques/"
+             "Eau-et-Peche/Reglementation-de-l-Eau/Secheresse/Point-sur-la-situation-et-sur-les-restrictions-d-usages-de-l-eau",
+             lecteurs.prefecture_secheresse),
+            ("Préfecture · recueil des actes administratifs", lecteurs.adresse_recueils, lecteurs.prefecture_recueils,
+             {"absent_normal": lecteurs.debut_d_annee}),
+        ],
+    },
+    {
         "id": "vigilance-66",
         "nom": "Vigilance météo · Pyrénées-Orientales",
         "site": "https://vigilance.meteofrance.fr/fr/pyrenees-orientales",
