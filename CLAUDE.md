@@ -89,7 +89,8 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
 
 Demandes de l'appli (`auborddulit/mairie-poppins`, `docs/demandes-flux-conflent.md`) :
 - **Demande A** (demande n° 17) : rubrique, type, commune et dates écrits dans chaque entrée (voir « Rangement »).
-- **Demande B** (catalogue `catalogue.json` des flux) : seulement si la personne la valide.
+- **Demande B** (demande n° 19) : catalogue `catalogue.json` des flux (`catalogue.py`), validé par la personne le
+  18/12/2026, avec les codes de toutes les communes du département pour l'agenda de l'office de tourisme.
 
 ## Voir une page
 
@@ -131,6 +132,14 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   `ev:startdate`/`ev:enddate`/`ev:location` (clés `date_evenement`, `date_fin`, `lieu`). Documents : `dc:date`
   (clé `date_document`, sinon `date_evenement`, sinon `date_du_titre`). Pas de balise vide ; `pubDate` inchangée.
   `precedent` relit aussi ces balises (clés `debut`, `date_fin`, `lieu`, `date_document`) pour les assembleurs.
+- Catalogue (`catalogue.py`, écrit par `main` dans `catalogue.json`) : `CATALOGUE` = une source par mairie (avec
+  `insee`, `annuaire`, `site`), la CC, les sources `territoire` et les alertes ; `fabriques` = flux de `SOURCES` → rubriques
+  annoncées (un flux qui écrit une autre rubrique fait un avertissement « absente du catalogue »). `FLUX_ORIGINE` = les
+  vrais flux, avec leur état (`vivant`, `vide`, `fige`, `remplace` : seul `vivant` entre au catalogue) ; la table
+  « Flux d'origine » du README doit être la même, ligne pour ligne (essai). **Un `id` de source ne change jamais.**
+  Tout nouveau flux de `SOURCES` doit être rangé dans une source du catalogue (sinon un essai échoue).
+- `communes-66.csv` : les 226 communes des Pyrénées-Orientales (`insee;nom`, nom officiel avec son article :
+  « Los Masos », « Le Boulou »), lu dans `COMMUNES`. « ST » ou « STE » au début d'un lieu vaut « Saint(e) ».
 - `lecteurs.py` : un lecteur par forme de page, qui rend une liste d'entrées (dict : guid, titre, lien,
   extrait, date_evenement, pdfs, categorie ; facultatives : date_fin, lieu, date_document). Le guid doit rester stable d'une lecture à l'autre : c'est lui
   qui garde la date de première parution.
@@ -339,6 +348,16 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   départementales » renvoie à **inforoute66.fr** (carte Inforoute/Logipro, données chargées par script) : mentions
   légales qui interdisent toute reproduction « notamment par téléchargement » et tout lien sans autorisation écrite
   → pas lu. `/tag/routes/feed/` : grands travaux seulement.
+
+### Catalogue (demande B)
+
+- Codes des communes : code officiel géographique 2024 sur static.data.gouv.fr (jeu « Code Officiel Géographique 2024 »
+  de Marc Le Bihan, colonnes `codeCommune`, `nomCommune`, `typeNomEtCharniere` pour l'article, `codeEPCI` :
+  200049211 = CC Conflent-Canigó, 45 communes). insee.fr n'est pas joignable depuis la session. **Eus = 66074.**
+- Annuaire du service public : `https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration/records?where=code_insee_commune%3D%22<code>%22&select=id,nom`
+  se lit avec le relevé ; la fiche « Mairie - <commune> » donne l'`annuaire` (Vernet-les-Bains : `acec5b70-…`).
+- Relevé du 18/12/2026 : lettre de Vernet (dernière en juin 2026), Catllar (juillet 2026), blog de la CC et Ria-Sirach
+  (octobre 2026) vivent. Le `/feed/` de Joch et les flux par thème de l'agenda du Parc sont « remplacés » par nos flux.
 
 ### Délibérations de la CC Conflent Canigó (`cc-conflent-canigo-actes.xml`)
 

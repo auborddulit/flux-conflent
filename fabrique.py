@@ -28,6 +28,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import catalogue
 import lecteurs
 import tableau
 
@@ -477,12 +478,9 @@ def precedent(source_id: str) -> tuple[str | None, dict[str, str], list[dict]]:
 
 # ------------------------------------------------------------- rangement
 # Mots fixes que lit l'appli Mairie Poppins (demande A de mairie-poppins, docs/demandes-flux-conflent.md).
-COMMUNES = {  # codes INSEE relevés le 18/12/2026 dans l'annuaire du service public
-    "Arboussols": "66007", "Baillestavy": "66013", "Campôme": "66034", "Catllar": "66045", "Codalet": "66052",
-    "Corneilla-de-Conflent": "66057", "Fillols": "66078", "Fuilla": "66085", "Joch": "66089",
-    "Marquixanes": "66103", "Nohèdes": "66122", "Nyer": "66123", "Oreilla": "66128", "Prades": "66149",
-    "Py": "66155", "Ria-Sirach": "66161", "Villefranche-de-Conflent": "66223",
-}
+# les 226 communes des Pyrénées-Orientales (code officiel géographique de l'INSEE) : nom → code INSEE
+COMMUNES = {nom: code for code, nom in (ligne.split(";") for ligne in
+            (Path(__file__).parent / "communes-66.csv").read_text(encoding="utf-8").splitlines()[1:])}
 
 
 def simple(texte: str) -> str:
@@ -547,8 +545,9 @@ def ranger(source: dict, e: dict) -> tuple[str, str | None]:
 
 
 def commune_du_lieu(lieu: str) -> tuple[str, str] | None:
-    """(nom, code INSEE) quand le lieu est exactement une commune de COMMUNES."""
-    return COMMUNES_SIMPLES.get(simple(lieu).replace("-", " "))
+    """(nom, code INSEE) quand le lieu est exactement une commune de COMMUNES (« ST » vaut « Saint »)."""
+    lieu = re.sub(r"^(st|ste)\b\.?", lambda m: {"st": "saint", "ste": "sainte"}[m[1]], simple(lieu).replace("-", " "))
+    return COMMUNES_SIMPLES.get(" ".join(lieu.split()))
 
 
 MOIS_SIMPLES = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre",
@@ -743,9 +742,15 @@ qui n'en proposent pas. Chaque entrée renvoie à la page d'origine, qui fait fo
 <ul>
 {lignes}
 </ul>
-<p><a href="tableau.html">Tableau de bord</a> · <a href="https://github.com/auborddulit/flux-conflent">Code source</a></p>
+<p><a href="tableau.html">Tableau de bord</a> · <a href="catalogue.json">Catalogue des flux</a> · <a href="https://github.com/auborddulit/flux-conflent">Code source</a></p>
 </body></html>
 """
+
+
+def rubriques_hors_catalogue(ident: str, texte: str) -> set[str]:
+    """Les rubriques écrites dans le flux que le catalogue n'annonce pas pour lui."""
+    return set(re.findall(r'<category domain="rubrique">(\w+)</category>', texte)) - set(
+        catalogue.rubriques_declarees(ident))
 
 
 def main() -> int:
@@ -767,6 +772,9 @@ def main() -> int:
         if texte:
             (sortie / f"{source['id']}.xml").write_text(texte, encoding="utf-8")
             print(f"  → {source['id']}.xml" + (" (flux précédent gardé)" if problemes else ""))
+            for rubrique in sorted(rubriques_hors_catalogue(source["id"], texte)):  # à ajouter dans catalogue.py
+                print(f"::warning::{source['nom']} — rubrique « {rubrique} » absente du catalogue")
+    (sortie / "catalogue.json").write_text(catalogue.ecrire(ADRESSE_PUBLIQUE), encoding="utf-8")
     en_panne = [p for p in toutes_pages if p["etat"] not in tableau.SANS_PANNE]
     (sortie / "index.html").write_text(page_index(SOURCES), encoding="utf-8")
     etat = tableau.etat_suivant(tableau.etat_precedent(ADRESSE_PUBLIQUE, lire), toutes_pages, maintenant)
