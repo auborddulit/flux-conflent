@@ -80,6 +80,23 @@ SOURCES = [
                    lecteurs.vigilance("66", "Pyrénées-Orientales",
                                       "https://vigilance.meteofrance.fr/fr/pyrenees-orientales"))],
     },
+    {
+        "id": "crues-tet",
+        "nom": "Crues de la Têt",
+        "site": "https://www.vigicrues.gouv.fr/territoire/21",
+        "description": "Vigilance crues du tronçon « Têt » et hauteur de la Têt à Marquixanes, juste en aval de Prades "
+                       "(non officiel). Sources : © Vigicrues, Hub'Eau, Licence Ouverte.",
+        "vide_normal": True,  # vert depuis le début : aucune entrée, ce n'est pas une panne
+        "assembler": lecteurs.crues("crues-tet", "la Têt"),
+        "pages": [
+            ("Vigicrues · tronçon Têt", "https://www.vigicrues.gouv.fr/territoire/rss?CdEntVigiCru=MO12",
+             lecteurs.vigicrues_troncon("MO12")),
+            ("Hub'Eau · la Têt à Marquixanes",
+             "https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr?code_entite=Y044401001"
+             "&grandeur_hydro=H&size=1&sort=desc&fields=code_station,date_obs,resultat_obs",
+             lecteurs.hubeau_hauteur("Y044401001", "Marquixanes")),
+        ],
+    },
 ]
 
 
@@ -114,19 +131,27 @@ def autorise(url: str) -> bool:
     return rp is None or rp.can_fetch(UA, url)
 
 
-def precedent(source_id: str) -> tuple[str | None, dict[str, str]]:
-    """Le flux publié la dernière fois : son texte, et la date de parution de chaque entrée."""
+def precedent(source_id: str) -> tuple[str | None, dict[str, str], list[dict]]:
+    """Le flux publié la dernière fois : son texte, la date de parution de chaque entrée,
+    et ses entrées dans l'ordre du flux (pour les sources qui gardent un historique)."""
     try:
         texte = lire(f"{ADRESSE_PUBLIQUE}/{source_id}.xml")
         racine = ET.fromstring(texte)
     except (urllib.error.URLError, TimeoutError, OSError, ET.ParseError):
-        return None, {}
-    dates = {}
+        return None, {}, []
+    dates, anciennes = {}, []
     for item in racine.iter("item"):
         g, d = item.findtext("guid"), item.findtext("pubDate")
         if g and d:
             dates[g] = d
-    return texte, dates
+        if g:
+            anciennes.append({
+                "guid": g, "titre": item.findtext("title") or "", "lien": item.findtext("link") or "",
+                "extrait": item.findtext("description") or "", "date_evenement": None,
+                "pdfs": [m.get("url") for m in item.iter(f"{{{MEDIA}}}content") if m.get("url")],
+                "categorie": item.findtext("category") or "",
+            })
+    return texte, dates, anciennes
 
 
 # -------------------------------------------------------------------- flux
@@ -161,8 +186,15 @@ def ecrire_flux(source: dict, entrees: list[dict], dates: dict[str, str], mainte
 
 def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[str], list[dict]]:
     """Renvoie le texte du flux (ou None), les problèmes rencontrés et l'état de chaque page."""
-    ancien, dates = precedent(source["id"])
-    entrees, problemes, pages = [], [], []
+    ancien, dates, anciennes = precedent(source["id"])
+    entrees, problemes, pages, lectures = [], [], [], []
+
+    def pour_le_tableau(e: dict) -> dict:
+        vue = dates.get(e["guid"])
+        return {"titre": e["titre"], "lien": e["lien"],
+                "date_evenement": e["date_evenement"].isoformat() if e["date_evenement"] else None,
+                "vue": (email.utils.parsedate_to_datetime(vue) if vue else maintenant).isoformat()}
+
     for numero, (nom, url, lecteur) in enumerate(source["pages"]):
         page = {"id": f"{source['id']}-{numero + 1}", "nom": nom, "url": url,
                 "flux": f"{ADRESSE_PUBLIQUE}/{source['id']}.xml", "etat": "ok", "entrees": []}
@@ -204,15 +236,20 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
         for e in trouvees:
             quand = f"{e['date_evenement']:%d/%m/%Y} " if e["date_evenement"] else ""
             print(f"    - {quand}{e['titre']}" + (f" · {len(e['pdfs'])} PDF" if e["pdfs"] and e["lien"] not in e["pdfs"] else ""))
-            vue = dates.get(e["guid"])
-            page["entrees"].append({
-                "titre": e["titre"], "lien": e["lien"],
-                "date_evenement": e["date_evenement"].isoformat() if e["date_evenement"] else None,
-                "vue": (email.utils.parsedate_to_datetime(vue) if vue else maintenant).isoformat(),
-            })
-        entrees.extend(trouvees)
+        lectures.append(trouvees)
+        if source.get("assembler"):  # ce sont des lectures (couleur, hauteur…), pas encore des entrées
+            page["resume"] = trouvees[0]["titre"] if trouvees else ""
+        else:
+            page["entrees"] = [pour_le_tableau(e) for e in trouvees]
+            entrees.extend(trouvees)
     if problemes:
         return ancien, problemes, pages
+    if source.get("assembler"):
+        entrees = source["assembler"](lectures, anciennes, maintenant)
+        pages[0]["entrees"] = [pour_le_tableau(e) for e in entrees]
+        print(f"  → {len(entrees)} entrée(s) dans le flux")
+        for e in entrees:
+            print(f"    - {e['titre']}" + (" (nouvelle)" if e["guid"] not in dates else ""))
     uniques = {e["guid"]: e for e in entrees}
     return ecrire_flux(source, list(uniques.values()), dates, maintenant), [], pages
 

@@ -65,6 +65,14 @@ class Textes(unittest.TestCase):
             self.assertTrue((Path(d) / "tableau" / "a.html").exists())
             self.assertTrue((Path(d) / "etat.json").exists())
 
+    def test_lecture_affichee_a_la_place_des_entrees(self):
+        p = page("crues-tet-2")
+        p["resume"] = "0,38 m le 18/12 à 15 h 15"
+        etat = tableau.etat_suivant({}, [p], MAINTENANT)
+        self.assertIn("0,38 m le 18/12 à 15 h 15", tableau.page_principale(etat, MAINTENANT))
+        en_panne = tableau.etat_suivant(etat, [page("crues-tet-2", "injoignable")], MAINTENANT)
+        self.assertEqual(en_panne["pages"][0]["resume"], "0,38 m le 18/12 à 15 h 15")
+
 
 if __name__ == "__main__":
     unittest.main()
