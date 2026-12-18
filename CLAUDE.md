@@ -94,6 +94,9 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 
 - `fabrique.py` : `SOURCES` (une source = un flux `<id>.xml`, avec une ou plusieurs pages), lecture réseau,
   écriture du RSS, sortie `echec`/`pannes` pour le ticket.
+  - Une page a 90 secondes au plus pour arriver en entier (`DUREE_MAX`), sinon elle est `injoignable` : le
+    18/12/2026, un site de commune qui répondait au compte-gouttes a bloqué la fabrication jusqu'à sa limite de
+    10 minutes. Le journal s'écrit ligne par ligne : la dernière page affichée est celle d'avant la page lente.
   - Une page : `(nom, adresse, lecteur)` ou `(nom, adresse, lecteur, réglages)`. L'adresse peut être une
     fonction `(maintenant) -> adresse` (un fichier par jour). Réglages : `cle` (nom de la variable
     d'environnement qui contient une clé, envoyée dans l'en-tête `apikey` **à cette page seulement**), `accepte`

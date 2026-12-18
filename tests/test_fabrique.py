@@ -94,5 +94,45 @@ class Flux(unittest.TestCase):
         self.assertIn("<description>Le 26/12/2026. Grand loto", texte)
 
 
+class Lecture(unittest.TestCase):
+    """Un site qui répond au compte-gouttes ne doit pas bloquer la fabrique (serveur local d'essai)."""
+
+    def serveur(self, pause):
+        import http.server
+        import threading
+        import time
+
+        class Goutte(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                for _ in range(5):
+                    self.wfile.write(b"<p>x</p>")
+                    self.wfile.flush()
+                    time.sleep(pause)
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Goutte)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_port}/"
+
+    def test_page_lente_arretee(self):
+        url = self.serveur(0.3)
+        ancien, fabrique.DUREE_MAX = fabrique.DUREE_MAX, 0.5
+        try:
+            with self.assertRaises(TimeoutError):
+                fabrique.lire(url)
+        finally:
+            fabrique.DUREE_MAX = ancien
+
+    def test_page_normale(self):
+        url = self.serveur(0)
+        self.assertEqual(fabrique.lire(url), "<p>x</p>" * 5)
+
+
 if __name__ == "__main__":
     unittest.main()

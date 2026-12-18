@@ -17,6 +17,7 @@ import email.utils
 import html
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 import urllib.robotparser
@@ -333,10 +334,19 @@ SOURCES = [
 
 
 # ------------------------------------------------------------------ réseau
+DUREE_MAX = 90  # secondes pour lire une page en entier : un site qui répond au compte-gouttes ne bloque pas tout
+
+
 def lire(url: str, entetes: dict[str, str] | None = None) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr", **(entetes or {})})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        brut = r.read()
+    fin = time.monotonic() + DUREE_MAX
+    with urllib.request.urlopen(req, timeout=30) as r:
+        morceaux = []
+        while morceau := r.read1(65536):  # rend ce qui est arrivé, sans attendre 64 Ko
+            morceaux.append(morceau)
+            if time.monotonic() > fin:
+                raise TimeoutError(f"lecture plus longue que {DUREE_MAX} secondes")
+        brut = b"".join(morceaux)
         jeu = r.headers.get_content_charset() or "utf-8"
     try:
         return brut.decode("utf-8")
@@ -522,6 +532,7 @@ qui n'en proposent pas. Chaque entrée renvoie à la page d'origine, qui fait fo
 
 
 def main() -> int:
+    sys.stdout.reconfigure(line_buffering=True)  # le journal montre chaque page dès qu'elle est lue
     ap = argparse.ArgumentParser()
     ap.add_argument("--sortie", default="public")
     args = ap.parse_args()
