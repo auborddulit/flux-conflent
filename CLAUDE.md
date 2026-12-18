@@ -57,8 +57,13 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    site sera sur https://www.vernet-les-bains.fr/ (on n'a noté que le flux de sa lettre d'information). 
    **Deuxième lot (demande n° 8)** : fabriqués : PDF de Fuilla, « À la une » (sans extrait) et PDF de
    Corneilla-de-Conflent, actualités et délibérations de Joch, bulletin de Codalet. Olette (https://olette-evol.fr/)
-   répondait 503 à chaque essai le 18/12/2026 : **à reprendre**. Lot suivant : Molitg-les-Bains,
-   Villefranche-de-Conflent, Estoher, Nyer, Casteil.
+   répondait 503 à chaque essai le 18/12/2026 : **à reprendre**. 
+   **Troisième lot (demande n° 9)** : Villefranche-de-Conflent a un vrai flux (README) ; fabriqués : ses PDF (sans
+   les décisions du maire, dont les titres citent des locataires) et les actualités et procès-verbaux de Nyer (sans
+   extrait). **Molitg-les-Bains : pas ajouté** (ses mentions légales interdisent même de mettre un lien vers le
+   site sans autorisation ; choix de la personne le 18/12/2026). Estoher : « site en construction » ; Casteil
+   (casteil.fr) : délai dépassé à chaque essai ; Olette : toujours 503. **Les trois sont à reprendre.** Lot
+   suivant : Arboussols, Escaro, Fontpédrouse, Campôme, Baillestavy.
 4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
    officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
@@ -224,3 +229,14 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   `/bulletins-municipaux/` (titre « Délibérations », rubriques « Année 2026 »). Pas de mentions légales (404).
 - Codalet (WordPress) : `/feed` figé depuis 2024, `/events/feed/` en erreur 500, pas de mentions légales ; le
   bulletin « Codalet-Infos-N°62.pdf » est lié dans la colonne de l'accueil.
+- Molitg-les-Bains (molitg.com, WordPress) : mentions légales « Tous droits réservés », toute représentation
+  interdite sans autorisation et **aucun lien vers le site sans autorisation expresse** → ne pas l'ajouter. Son
+  `/feed/` est figé depuis mai 2025.
+- Villefranche-de-Conflent (WordPress Astra) : `/feed/` actif ; mentions légales : reproduction interdite sans
+  autorisation écrite → titres et liens des PDF seulement. Pages `/mairie-et-ville/vie-municipale/proces-verbaux/`,
+  `/mairie-et-ville/deliberations/`, `…/arretes/`, `…/ordre-du-jour/` (zone `div.entry-content`) : le lien dit
+  « Télécharger », le titre est le texte de la ligne `<li>` (`liste_pdf` le prend quand le lien ne dit rien).
+  `…/decisions/` laissé de côté (noms de locataires).
+- Nyer (mairie-nyer.com, site Leguide66) : `robots.txt` interdit `/blog/` et `/wp-content/` à tous ; mentions
+  légales : reproduction des textes interdite → `sans_extrait`. `actualites.html` et
+  `vie-municipale-proces-verbaux.html` : des `li.item` avec des balises `<titre>`, `<texte>`, `<url>`, `<date>`.

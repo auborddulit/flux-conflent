@@ -147,6 +147,36 @@ SOURCES = [
                    lecteurs.liste_pdf("codalet", "Codalet Infos", zone="body", titre=lecteurs.codalet_bulletin))],
     },
     {
+        "id": "villefranche-de-conflent-documents",
+        "nom": "Mairie de Villefranche-de-Conflent · documents",
+        "site": "https://villefranchedeconflent.fr/",
+        "description": "Les PDF publiés par villefranchedeconflent.fr : procès-verbaux, délibérations, arrêtés et "
+                       "ordres du jour du conseil municipal (non officiel).",
+        "pages": [
+            ("Villefranche · procès-verbaux", "https://villefranchedeconflent.fr/mairie-et-ville/vie-municipale/proces-verbaux/",
+             lecteurs.liste_pdf("villefranche", "Procès-verbaux", zone="div.entry-content")),
+            ("Villefranche · délibérations", "https://villefranchedeconflent.fr/mairie-et-ville/deliberations/",
+             lecteurs.liste_pdf("villefranche", "Délibérations", zone="div.entry-content")),
+            ("Villefranche · arrêtés", "https://villefranchedeconflent.fr/mairie-et-ville/vie-municipale/arretes/",
+             lecteurs.liste_pdf("villefranche", "Arrêtés", zone="div.entry-content")),
+            ("Villefranche · ordres du jour", "https://villefranchedeconflent.fr/mairie-et-ville/vie-municipale/ordre-du-jour/",
+             lecteurs.liste_pdf("villefranche", "Ordres du jour", zone="div.entry-content")),
+        ],
+    },
+    {
+        "id": "nyer",
+        "nom": "Mairie de Nyer",
+        "site": "https://www.mairie-nyer.com/",
+        "description": "Les actualités et les procès-verbaux du conseil municipal de mairie-nyer.com : titre et lien "
+                       "seulement, le site interdit la reproduction de ses textes (non officiel).",
+        "sans_extrait": True,
+        "pages": [
+            ("Nyer · actualités", "https://www.mairie-nyer.com/actualites.html", lecteurs.nyer_liste("actu", "Actualités")),
+            ("Nyer · procès-verbaux", "https://www.mairie-nyer.com/vie-municipale-proces-verbaux.html",
+             lecteurs.nyer_liste("pv", "Procès-verbaux")),
+        ],
+    },
+    {
         "id": "vigilance-66",
         "nom": "Vigilance météo · Pyrénées-Orientales",
         "site": "https://vigilance.meteofrance.fr/fr/pyrenees-orientales",
