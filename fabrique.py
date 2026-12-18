@@ -7,6 +7,7 @@ Variables d'environnement :
   ADRESSE_PUBLIQUE  adresse où les flux sont publiés (pour garder la date de première
                     parution de chaque entrée), par défaut https://auborddulit.github.io/flux-conflent
   GITHUB_OUTPUT     fourni par GitHub Actions : reçoit « echec=1 » si une page n'a rien donné
+  METEO_FRANCE_CLE  clé de l'API Vigilance de Météo-France (secret GitHub, jamais affichée)
 """
 from __future__ import annotations
 
@@ -66,12 +67,25 @@ SOURCES = [
         "sans_extrait": True,
         "pages": [("Prades · L'info", "https://www.prades.com/", lecteurs.prades_info)],
     },
+    {
+        "id": "vigilance-66",
+        "nom": "Vigilance météo · Pyrénées-Orientales",
+        "site": "https://vigilance.meteofrance.fr/fr/pyrenees-orientales",
+        "description": "Vigilance Météo-France des Pyrénées-Orientales, aujourd'hui et demain, à partir du jaune "
+                       "(non officiel). Source : Météo-France, Licence Ouverte 2.0.",
+        "vide_normal": True,  # tout est vert : aucune entrée, ce n'est pas une panne
+        "cle": "METEO_FRANCE_CLE",  # envoyée dans l'en-tête « apikey », jamais affichée
+        "pages": [("Vigilance · Pyrénées-Orientales",
+                   "https://public-api.meteofrance.fr/public/DPVigilance/v1/cartevigilance/encours",
+                   lecteurs.vigilance("66", "Pyrénées-Orientales",
+                                      "https://vigilance.meteofrance.fr/fr/pyrenees-orientales"))],
+    },
 ]
 
 
 # ------------------------------------------------------------------ réseau
-def lire(url: str) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr"})
+def lire(url: str, entetes: dict[str, str] | None = None) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr", **(entetes or {})})
     with urllib.request.urlopen(req, timeout=60) as r:
         brut = r.read()
         jeu = r.headers.get_content_charset() or "utf-8"
@@ -157,13 +171,33 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
             page["etat"] = "interdit"
             problemes.append(f"{url} : interdit par le robots.txt du site")
             continue
+        entetes = {}
+        if source.get("cle"):
+            cle = os.environ.get(source["cle"], "").strip()
+            if not cle:
+                page["etat"] = "cle"
+                problemes.append(f"{url} : la clé {source['cle']} manque dans les secrets GitHub")
+                continue
+            entetes = {"apikey": cle, "Accept": "application/json"}
         try:
-            trouvees = lecteur(lire(url), url)
+            trouvees = lecteur(lire(url, entetes), url)
+        except urllib.error.HTTPError as err:  # le message ne contient jamais la clé
+            if source.get("cle") and err.code in (401, 403):
+                page["etat"] = "cle"
+                problemes.append(f"{url} : clé refusée ou expirée (erreur {err.code})")
+            else:
+                page["etat"] = "injoignable"
+                problemes.append(f"{url} : page injoignable (erreur {err.code})")
+            continue
         except (urllib.error.URLError, TimeoutError, OSError) as err:
             page["etat"] = "injoignable"
             problemes.append(f"{url} : page injoignable ({err})")
             continue
-        if not trouvees:
+        except ValueError as err:
+            page["etat"] = "vide"
+            problemes.append(f"{url} : la page n'a plus la forme attendue ({err})")
+            continue
+        if not trouvees and not source.get("vide_normal"):
             page["etat"] = "vide"
             problemes.append(f"{url} : la page ne donne plus aucune entrée (le site a peut-être changé)")
         print(f"  {url} : {len(trouvees)} entrée(s)")
@@ -227,7 +261,7 @@ def main() -> int:
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"echec={1 if echec else 0}\n")
-            f.write("pannes=" + " ; ".join(f"{p['nom']} ({p['etat']})" for p in en_panne) + "\n")
+            f.write("pannes=" + " ; ".join(f"{p['nom']} ({tableau.ETATS[p['etat']].lower()})" for p in en_panne) + "\n")
     return 0
 
 

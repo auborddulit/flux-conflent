@@ -12,11 +12,12 @@ CRENEAUX_UTC = [(6, 47), (10, 47), (16, 47), (19, 47)]  # les mêmes que dans fa
 DEPOT = "https://github.com/auborddulit/flux-conflent"
 HISTORIQUE = 8
 NOUVEAUTES = 5
-ETATS = {"ok": "OK", "vide": "Vide", "injoignable": "Injoignable", "interdit": "Interdit"}
+ETATS = {"ok": "OK", "vide": "Vide", "injoignable": "Injoignable", "interdit": "Interdit", "cle": "Clé"}
 EXPLICATIONS = {
     "vide": "aucune entrée · le site a changé ?",
     "injoignable": "le site ne répond pas",
     "interdit": "refusée par le robots.txt du site",
+    "cle": "clé absente, refusée ou expirée",
 }
 
 
