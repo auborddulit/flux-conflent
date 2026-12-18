@@ -257,6 +257,27 @@ SOURCES = [
         ],
     },
     {
+        "id": "parc-pyrenees-catalanes-agenda",
+        "nom": "Parc naturel régional des Pyrénées catalanes · agenda",
+        "site": "https://www.parc-pyrenees-catalanes.fr/",
+        "description": "Agenda du Parc naturel régional des Pyrénées catalanes : titre, dates, court extrait et lien "
+                       "(non officiel ; source : parc-pyrenees-catalanes.fr).",
+        "vide_normal": True,  # un agenda sans événement à venir ; la forme de la page est vérifiée par le lecteur
+        "pages": [("Parc des Pyrénées catalanes · agenda",
+                   "https://www.parc-pyrenees-catalanes.fr/decouvrir/pratique/agenda", lecteurs.pnr_agenda)],
+    },
+    {
+        "id": "tourisme-conflent-canigo-agenda",
+        "nom": "Office de tourisme Conflent Canigó · agenda",
+        "site": "https://www.tourisme-canigo.com/",
+        "description": "Agenda de l'office de tourisme Conflent Canigó : titre, commune, date et lien, sans extrait "
+                       "(non officiel).",
+        "sans_extrait": True,
+        "vide_normal": True,
+        "pages": [(f"Office de tourisme · agenda, page {n}", lecteurs.adresse_agenda_canigo(n),
+                   lecteurs.tourisme_canigo_agenda, {"absent_normal": n > 1}) for n in range(1, 5)],
+    },
+    {
         "id": "prefecture-66",
         "nom": "Préfecture des Pyrénées-Orientales",
         "site": "https://www.pyrenees-orientales.gouv.fr/",
@@ -525,7 +546,9 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
         print(f"  → {len(entrees)} entrée(s) dans le flux")
         for e in entrees:
             print(f"    - {e['titre']}" + (" (nouvelle)" if e["guid"] not in dates else ""))
-    uniques = {e["guid"]: e for e in entrees}
+    uniques: dict[str, dict] = {}
+    for e in entrees:  # une entrée vue sur plusieurs pages garde sa première forme (son premier jour d'agenda)
+        uniques.setdefault(e["guid"], e)
     return ecrire_flux(source, list(uniques.values()), dates, maintenant), [], pages
 
 
