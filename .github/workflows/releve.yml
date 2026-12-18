@@ -1,8 +1,12 @@
 name: Relevé des pages
 
 on:
-  pull_request:
   workflow_dispatch:
+    inputs:
+      pages:
+        description: "Adresses des pages à relever, séparées par des espaces"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -12,16 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: Afficher la structure des pages
-        run: >
-          python outils/releve.py
-          https://www.fillols.fr/actualites/accueil/fr
-          https://www.fillols.fr/calendrier/le-village/fr
-          https://www.fillols.fr/comptes-rendus-du-conseil-municipal/la-mairie/fr
-          https://www.fillols.fr/documents-officiels-arretes-municipaux/la-mairie/fr
-          https://www.fillols.fr/la-fulla/la-mairie/fr
-          https://www.prades.com/articles-6/6-1826-seance-du-conseil-municipal-du-7-decembre-2026/
+        env:
+          PAGES: ${{ inputs.pages }}
+        run: |
+          read -r -a liste <<< "$PAGES"
+          python outils/releve.py "${liste[@]}"
