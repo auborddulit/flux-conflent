@@ -66,7 +66,11 @@ GitHub Actions lit les pages 4 fois par jour et publie les flux et un tableau de
    **Quatrième lot (demande n° 11)** : Fontpédrouse a un vrai flux (README) ; fabriqués : actualités, comptes
    rendus et gazette d'Arboussols (sans extrait), PDF de Campôme, procès-verbaux de Baillestavy. **Escaro : pas
    ajouté** (mentions légales : tout usage autre que personnel, « notamment par extraction », est interdit ; choix
-   de la personne le 18/12/2026). Lot suivant : Py, Nohèdes, Tarerach, Valmanya, Oreilla.
+   de la personne le 18/12/2026). 
+   **Cinquième lot (demande n° 12)** : Nohèdes et Valmanya (figé) ont un vrai flux (README) ; fabriqués : PDF de Py
+   (comptes rendus et convocations), de Nohèdes et d'Oreilla. **Tarerach** : www.tarerach.fr affiche le site d'un
+   club de football breton (domaine repris), rien à lire. **Étape 3 terminée**, sauf à reprendre : Estoher (site en
+   construction), Casteil (délai dépassé), Olette (503), Vernet-les-Bains (nouveau site).
 4. Préfecture des Pyrénées-Orientales et sous-préfecture de Prades (pyrenees-orientales.gouv.fr) : flux
    officiel d'abord ; ne garder que le Conflent ou tout le département (sécheresse, risques, routes, feux).
 5. Parc naturel régional des Pyrénées catalanes, office de tourisme (agenda), Département (routes
@@ -259,3 +263,15 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - Baillestavy (même fabricant que Fillols : contenu dans `#divContent`) : `robots.txt` interdit `/userdata/` (les
   fichiers ; on n'y lit rien) ; pas de mentions légales. Actualités et calendrier vides ; la page du conseil
   montre seulement le dernier procès-verbal en entier → assembleur `garder_historique(20)`. Bulletin arrêté en 2019.
+- Py (mairiedepy.free.fr, vieux site sans mentions légales ni `robots.txt`) : comptes rendus et convocations dans
+  des dossiers listés par le serveur (`/COMPTE_PDF/`, `/COMPTE_CONVOC/`, fichiers « AAAA-MM-JJ crCM.pdf » et
+  « … convocCM.pdf ») ; lettres d'information (`/COMPTE_LETTRE/`) arrêtées en 2019 ; un lien « PanneauPocket » :
+  **ne jamais le lire**.
+- Nohèdes (CMS Meabilis) : vrai flux d'actualités `/actualites/index.rss` (celui de l'accueil, `/index.rss`, ne
+  liste que des pages) ; mentions légales vides ; `robots.txt` vide. Certains liens de PDF affichent leur propre
+  adresse : `liste_pdf` prend alors le nom du fichier.
+- Valmanya (WordPress.com) : `/feed/` figé depuis 2024, comptes rendus « à venir » (sur
+  ambitious-valmanya9.wordpress.com) ; reproduction interdite sans autorisation. Un article parle de PanneauPocket :
+  ne pas suivre ses liens.
+- Oreilla (site Orange « visibilité ») : tous droits réservés ; PDF sur `/infos-municipale` (boutons
+  `a.module.button`, certains sans adresse) ; une convocation est titrée par la date du conseil.

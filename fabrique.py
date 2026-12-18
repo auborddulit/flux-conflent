@@ -219,6 +219,42 @@ SOURCES = [
         ],
     },
     {
+        "id": "py-documents",
+        "nom": "Mairie de Py · conseil municipal",
+        "site": "http://mairiedepy.free.fr/",
+        "description": "Les comptes rendus et les convocations du conseil municipal publiés en PDF sur "
+                       "mairiedepy.free.fr (non officiel).",
+        "pages": [
+            ("Py · comptes rendus", "http://mairiedepy.free.fr/COMPTE_PDF/",
+             lecteurs.liste_pdf("py", "Comptes rendus", zone="body", titre=lecteurs.py_document)),
+            ("Py · convocations", "http://mairiedepy.free.fr/COMPTE_CONVOC/",
+             lecteurs.liste_pdf("py", "Convocations", zone="body", titre=lecteurs.py_document)),
+        ],
+    },
+    {
+        "id": "nohedes-documents",
+        "nom": "Mairie de Nohèdes · documents",
+        "site": "https://www.nohedes.fr/",
+        "description": "Les PDF publiés par nohedes.fr : arrêtés, affichage, délibérations (non officiel).",
+        "pages": [
+            ("Nohèdes · arrêtés", "http://www.nohedes.fr/actes-reglementaires/arretes.html", lecteurs.liste_pdf("nohedes", "Arrêtés", zone="body")),
+            ("Nohèdes · affichage", "http://www.nohedes.fr/actes-reglementaires/affichage.html", lecteurs.liste_pdf("nohedes", "Affichage", zone="body")),
+            ("Nohèdes · délibérations", "http://www.nohedes.fr/actes-reglementaires/deliberations.html",
+             lecteurs.liste_pdf("nohedes", "Délibérations", zone="body")),
+        ],
+    },
+    {
+        "id": "oreilla-documents",
+        "nom": "Mairie d'Oreilla · documents",
+        "site": "https://www.commune-oreilla.fr/",
+        "description": "Les PDF publiés par commune-oreilla.fr : bulletins municipaux, convocations et "
+                       "procès-verbaux du conseil (non officiel).",
+        "pages": [
+            ("Oreilla · infos municipales", "https://www.commune-oreilla.fr/infos-municipale",
+             lecteurs.liste_pdf("oreilla", "Documents", zone="body", titre=lecteurs.oreilla_document)),
+        ],
+    },
+    {
         "id": "vigilance-66",
         "nom": "Vigilance météo · Pyrénées-Orientales",
         "site": "https://vigilance.meteofrance.fr/fr/pyrenees-orientales",

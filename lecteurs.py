@@ -269,7 +269,9 @@ def liste_pdf(prefixe: str, categorie: str, zone: str = "main", titre=None):
             texte = propre(a.get_text(" "))
             if LIEN_VAGUE.fullmatch(texte):
                 texte = _texte_de_ligne(a)
-            fichier = re.sub(r"\.pdf$", "", lien.rsplit("/", 1)[-1], flags=re.I)
+            fichier = re.sub(r"\.pdf$", "", unquote(urlsplit(lien).path.rsplit("/", 1)[-1]), flags=re.I)
+            if re.match(r"(/|https?:)", texte) or texte.lower().split("?")[0].endswith(".pdf"):
+                texte = re.sub(r"[-_]+", " ", fichier).strip()  # le lien affiche son adresse (Nohèdes)
             nom = titre(texte, _rubrique(a), fichier) if titre else texte
             if not nom:
                 continue
@@ -436,6 +438,25 @@ def baillestavy_proces_verbal(html: str, url: str) -> list[dict]:
         "pdfs": pdfs_de(zone, url),
         "categorie": "Procès-verbaux",
     }]
+
+
+# ---------------------------------------------------------------- Py
+def py_document(texte: str, rubrique: str, fichier: str) -> str:
+    """Dossiers de mairiedepy.free.fr : « 2026-01-22 crCM.pdf » → « Compte rendu du conseil municipal du
+    22/01/2026 », « 2026-12-17 convocCM.pdf » → « Convocation au conseil municipal du 17/12/2026 »."""
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})\s*(cr|convoc)", fichier, re.I)
+    if not m:
+        return texte
+    quoi = "Compte rendu du" if m[4].lower() == "cr" else "Convocation au"
+    return f"{quoi} conseil municipal du {m[3]}/{m[2]}/{m[1]}"
+
+
+# ---------------------------------------------------------------- Oreilla
+def oreilla_document(texte: str, rubrique: str, fichier: str) -> str:
+    """Le bouton d'une convocation dit seulement « Conseil Municipal 20 mars 2026 »."""
+    if "convoc" in fichier.lower() and not texte.lower().startswith("convocation"):
+        return f"Convocation · {texte}"
+    return texte
 
 
 # -------------------------------------------------------------- Marquixanes
