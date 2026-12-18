@@ -1200,7 +1200,7 @@ LISTE_CC = re.compile(r"^(\d{2})\.(\d{2})\.(\d{4})$")
 NUMERO_CC = re.compile(r"^(\d[\d ]*?)\s*-\s*(\d{2})\b")
 # Un titre qui nomme une personne (« entre Madame … », « Projet de Prénom Nom », « (Prénom Nom) ») n'est pas repris.
 PERSONNE_NOMMEE = re.compile(
-    r"\b(Madame|Monsieur|Mme|Mlle|M\.|Mr)\s+[A-ZÀ-Ý]"
+    r"(?<![\w.])(?i:madame|monsieur|mme|mlle|mr|m\.)\s+[A-ZÀ-Ý]"
     r"|\b(?i:projet\s+de)\s+[A-ZÀ-Ý][a-zà-ÿ]+\s+[A-ZÀ-Ý]"
     r"|\(\s*[A-ZÀ-Ý][a-zà-ÿ]+\s+[A-ZÀ-Ý][A-Za-zà-ÿ-]+\s*\)")
 

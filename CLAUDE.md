@@ -338,7 +338,7 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   sont des points à l'ordre du jour, pas encore publiés). Un objet peut être coupé sur deux paragraphes liés au même
   PDF. En haut : « Liste des délibérations examinées par le Conseil », des dates « 19.11.2026 » liées à un PDF. Les
   identifiants `066-200049211-…-DE` ne sont que dans les PDF. Guid = numéro (« 3 34-26 » → `334-26`).
-- Vie privée : un objet qui nomme une personne (« Madame … », « Projet de Prénom Nom », « (Prénom Nom) ») devient
+- Vie privée : un objet qui nomme une personne (« Madame … », « MR … », « Projet de Prénom Nom », « (Prénom Nom) ») devient
   « Délibération 277-26 » (le PDF reste lié). Les élus nommés le sont surtout dans les arrêtés, non lus.
 - Autres pages, non lues : arrêtés (`/copie-de-arr%C3%AAt%C3%A9s`, des noms de personnes dans les titres),
   délibérations de l'EPIC tourisme (`/copie-de-d%C3%A9lib%C3%A9rations-2024`, site Jimdo intégré), ordres du jour

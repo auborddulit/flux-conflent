@@ -36,6 +36,8 @@ PAGE = "<html><body><div data-testid='richTextElement'>" + "".join([
     ligne("CONSEIL DU 1er AOUT 2026"),
     ligne("240-26 Nettoyage de parcelles – Commune inventée (Jean Exemple)", "aa_0240"),
     ligne("241-26 Convention inventée", "aa_0241"),
+    ligne("19-23 Servitude inventée CCCC/MR EXEMPLE", "aa_0019"),
+    ligne("20-23 Poste inventé pour la médiathèque", "aa_0020"),
 ]) + "</div></body></html>"
 
 
@@ -54,6 +56,8 @@ class Deliberations(unittest.TestCase):
             "Délibération 276-26",
             "Délibération 240-26",
             "241-26 Convention inventée",
+            "Délibération 19-23",
+            "20-23 Poste inventé pour la médiathèque",
         ])
 
     def test_dates_et_liens(self):
