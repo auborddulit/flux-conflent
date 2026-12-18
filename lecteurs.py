@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 import re
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup, NavigableString
 
@@ -172,3 +175,91 @@ def prades_info(html: str, url: str) -> list[dict]:
             "categorie": "L'info",
         })
     return entrees
+
+
+# ------------------------------------------------------- Vigilance Météo-France
+# Fichier « carte » de l'API DonneesPubliquesVigilance (descriptif technique Météo-France,
+# version du 11/09/2023) : product.periods[] (J et J1), chacune avec timelaps.domain_ids[]
+# (un domaine par département), phenomenon_items[] et timelaps_items[] (plages de couleur).
+PARIS = ZoneInfo("Europe/Paris")
+PHENOMENES = {"1": "vent", "2": "pluie-inondation", "3": "orages", "4": "crues", "5": "neige-verglas",
+              "6": "canicule", "7": "grand froid", "8": "avalanches", "9": "vagues-submersion"}
+COULEURS = {2: "jaune", 3: "orange", 4: "rouge"}  # 1 = vert : pas d'entrée
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+        "octobre", "novembre", "décembre"]
+
+
+def _instant(texte: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(texte.replace("Z", "+00:00")).astimezone(PARIS)
+
+
+def _jour(d: dt.date) -> str:
+    return f"{JOURS[d.weekday()]} {'1er' if d.day == 1 else d.day} {MOIS[d.month - 1]}"
+
+
+def _heure(t: dt.datetime) -> str:
+    if (t.hour, t.minute) == (0, 0):
+        return "minuit"
+    return f"{t.hour} h" + (f" {t.minute:02d}" if t.minute else "")
+
+
+def _plages(items: list, debut: dt.datetime, fin: dt.datetime) -> str:
+    """« Jaune de 6 h à 14 h, orange de 14 h à minuit » (seulement les plages au-dessus du vert)."""
+    morceaux = []
+    for it in items:
+        couleur = COULEURS.get(int(it["color_id"]))
+        if not couleur:
+            continue
+        a, b = _instant(it["begin_time"]), _instant(it["end_time"])
+        quand = "toute la journée" if a <= debut and b >= fin else f"de {_heure(a)} à {_heure(b)}"
+        morceaux.append(f"{couleur} {quand}")
+    texte = ", ".join(morceaux)
+    return texte[:1].upper() + texte[1:]
+
+
+def vigilance(departement: str, nom: str, lien: str):
+    """Une entrée par jour, phénomène et couleur, à partir du jaune. Liste vide quand tout est vert ;
+    ValueError si le fichier n'a plus la forme attendue (c'est alors une panne)."""
+
+    def lire(texte: str, url: str) -> list[dict]:
+        try:
+            produit = json.loads(texte)["product"]
+            mise_a_jour = _instant(produit["update_time"])
+            periodes = produit["periods"]
+            if not periodes:
+                raise ValueError("aucune période")
+            entrees, vu = [], False
+            for periode in periodes:
+                debut, fin = _instant(periode["begin_validity_time"]), _instant(periode["end_validity_time"])
+                jour = debut.date()
+                for domaine in periode["timelaps"]["domain_ids"]:
+                    if str(domaine["domain_id"]) != departement:
+                        continue
+                    vu = True
+                    for ph in domaine.get("phenomenon_items") or []:
+                        couleur = COULEURS.get(int(ph["phenomenon_max_color_id"]))
+                        phenomene = PHENOMENES.get(str(ph["phenomenon_id"]))
+                        if not couleur or not phenomene:
+                            continue
+                        plages = _plages(ph.get("timelaps_items") or [], debut, fin)
+                        morceaux = [f"{nom}.", f"{plages}." if plages else "",
+                                    f"Source : Météo-France, bulletin du {mise_a_jour:%d/%m/%Y} à {_heure(mise_a_jour)}."]
+                        entrees.append({
+                            "guid": f"vigilance-{departement}-{jour.isoformat()}-{ph['phenomenon_id']}-{couleur}",
+                            "titre": f"Vigilance {couleur} {phenomene} · {_jour(jour)}",
+                            "lien": lien,
+                            "extrait": " ".join(m for m in morceaux if m),
+                            "date_evenement": jour,
+                            "pdfs": [],
+                            "categorie": "Vigilance météo",
+                        })
+        except (KeyError, TypeError, AttributeError) as err:
+            raise ValueError(f"forme inattendue ({err!r})") from err
+        except json.JSONDecodeError as err:
+            raise ValueError("ce n'est pas du JSON") from err
+        if not vu:
+            raise ValueError(f"le département {departement} n'apparaît pas dans la carte")
+        return entrees
+
+    return lire
