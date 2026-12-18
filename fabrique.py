@@ -337,17 +337,30 @@ SOURCES = [
 DUREE_MAX = 90  # secondes pour lire une page en entier : un site qui répond au compte-gouttes ne bloque pas tout
 
 
+_injoignables: dict[str, str] = {}  # site → erreur : on ne le rappelle plus pendant cette fabrication
+
+
 def lire(url: str, entetes: dict[str, str] | None = None) -> str:
+    site = urlsplit(url).netloc
+    if site in _injoignables:
+        raise urllib.error.URLError(f"site déjà injoignable dans cette fabrication : {_injoignables[site]}")
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr", **(entetes or {})})
     fin = time.monotonic() + DUREE_MAX
-    with urllib.request.urlopen(req, timeout=30) as r:
-        morceaux = []
-        while morceau := r.read1(65536):  # rend ce qui est arrivé, sans attendre 64 Ko
-            morceaux.append(morceau)
-            if time.monotonic() > fin:
-                raise TimeoutError(f"lecture plus longue que {DUREE_MAX} secondes")
-        brut = b"".join(morceaux)
-        jeu = r.headers.get_content_charset() or "utf-8"
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            morceaux = []
+            while morceau := r.read1(65536):  # rend ce qui est arrivé, sans attendre 64 Ko
+                morceaux.append(morceau)
+                if time.monotonic() > fin:
+                    raise TimeoutError(f"lecture plus longue que {DUREE_MAX} secondes")
+            brut = b"".join(morceaux)
+            jeu = r.headers.get_content_charset() or "utf-8"
+    except urllib.error.HTTPError:
+        raise  # le site a répondu (404, 500…) : il reste joignable
+    except (urllib.error.URLError, TimeoutError, OSError) as err:
+        if site != urlsplit(ADRESSE_PUBLIQUE).netloc:  # les flux publiés restent relus un par un (dates, historique)
+            _injoignables[site] = str(getattr(err, "reason", err))
+        raise
     try:
         return brut.decode("utf-8")
     except UnicodeDecodeError:

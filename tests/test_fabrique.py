@@ -2,6 +2,7 @@ import datetime as dt
 import os
 import sys
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -121,6 +122,7 @@ class Lecture(unittest.TestCase):
         return f"http://127.0.0.1:{srv.server_port}/"
 
     def test_page_lente_arretee(self):
+        self.addCleanup(fabrique._injoignables.clear)
         url = self.serveur(0.3)
         ancien, fabrique.DUREE_MAX = fabrique.DUREE_MAX, 0.5
         try:
@@ -128,6 +130,19 @@ class Lecture(unittest.TestCase):
                 fabrique.lire(url)
         finally:
             fabrique.DUREE_MAX = ancien
+
+    def test_site_injoignable_pas_rappele(self):
+        fabrique._injoignables.clear()
+        self.addCleanup(fabrique._injoignables.clear)
+        url = self.serveur(0.3)
+        ancien, fabrique.DUREE_MAX = fabrique.DUREE_MAX, 0.5
+        try:
+            with self.assertRaises(TimeoutError):
+                fabrique.lire(url)
+        finally:
+            fabrique.DUREE_MAX = ancien
+        with self.assertRaisesRegex(urllib.error.URLError, "déjà injoignable"):
+            fabrique.lire(url + "autre-page")
 
     def test_page_normale(self):
         url = self.serveur(0)
