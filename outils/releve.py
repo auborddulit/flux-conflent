@@ -60,7 +60,7 @@ class Plan(HTMLParser):
     def handle_data(self, data):
         if self.skip:
             # Dans un script : seulement les adresses qu'il appelle
-            for adresse in re.findall(r"[\"'`]((?:https?://|/)[^\"'`\s]{3,300})[\"'`]", data):
+            for adresse in re.findall(r"[\"'`]([^\"'`\s<>]{0,150}/[^\"'`\s<>]{1,150})[\"'`]", data):
                 self.lignes.append("  " * len(self.pile) + "[adresse dans un script] " + adresse)
             return
         t = " ".join(data.split())
