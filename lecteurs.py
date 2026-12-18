@@ -180,6 +180,73 @@ def prades_info(html: str, url: str) -> list[dict]:
     return entrees
 
 
+# -------------------------------------------------------------- Marquixanes
+def marquixanes_comptes_rendus(html: str, url: str) -> list[dict]:
+    """Page « Comptes rendus du Conseil » (WordPress, Divi, extension dFlip) : un titre <h2> par année, puis
+    pour chaque compte rendu un lien a._df_thumb#df_<n> suivi d'un <script> qui contient l'adresse du PDF
+    (« https:\\/\\/…pdf »). Sans titre, le lien dit « Ouvrir le document » : on prend alors le nom du fichier."""
+    soup = BeautifulSoup(html, "html.parser")
+    zone = soup.select_one("article .entry-content")
+    if zone is None:
+        return []
+    entrees, vus = [], set()
+    for a in zone.select("a._df_thumb[id^=df_]"):
+        script = a.find_next("script")
+        m = re.search(r'"((?:https?:)?\\?/\\?/[^"]+?\.pdf)"', script.string or "") if script else None
+        if not m:
+            continue
+        try:
+            source = json.loads(f'"{m[1]}"')
+        except json.JSONDecodeError:
+            continue
+        lien = adresse(url, source)
+        if lien in vus:
+            continue
+        vus.add(lien)
+        titre = propre(a.get_text(" "))
+        if not titre or titre.lower() == "ouvrir le document":
+            annee = a.find_previous("h2")
+            nom = re.sub(r"[-_]+", " ", source.rsplit("/", 1)[-1][:-4])
+            titre = f"Conseil municipal{' ' + propre(annee.get_text(' ')) if annee else ''} · {nom}"
+        entrees.append({
+            "guid": f"marquixanes-document-{empreinte(lien)}",
+            "titre": titre[:1].upper() + titre[1:],
+            "lien": lien,
+            "extrait": "",
+            "date_evenement": None,
+            "pdfs": [lien],
+            "categorie": "Comptes rendus du conseil",
+        })
+    return entrees
+
+
+# --------------------------------------------------------------- Ria-Sirach
+def ria_sirach_bulletins(html: str, url: str) -> list[dict]:
+    """Page « Bulletin » (WordPress, Elementor) : une liste de liens vers les PDF, « n°35 Juillet 2026 ».
+    Le guid vient du numéro et de la date, pas de l'adresse : le site a déjà déposé de nouveau d'anciens
+    bulletins (le n° 31 de juillet 2024 est rangé dans 2026/07)."""
+    soup = BeautifulSoup(html, "html.parser")
+    entrees, vus = [], set()
+    for a in soup.select("li.elementor-icon-list-item a[href]"):
+        if not a["href"].lower().split("?")[0].endswith(".pdf"):
+            continue
+        nom = propre(a.get_text(" "))
+        if not nom or nom in vus:
+            continue
+        vus.add(nom)
+        lien = adresse(url, a["href"])
+        entrees.append({
+            "guid": f"ria-sirach-bulletin-{empreinte(nom.lower().replace(' ', ''))}",
+            "titre": f"Bulletin municipal {nom}",
+            "lien": lien,
+            "extrait": "",
+            "date_evenement": None,
+            "pdfs": [lien],
+            "categorie": "Bulletin municipal",
+        })
+    return entrees
+
+
 # ------------------------------------------------------- Vigilance Météo-France
 # Fichier « carte » de l'API DonneesPubliquesVigilance (descriptif technique Météo-France,
 # version du 11/09/2023) : product.periods[] (J et J1), chacune avec timelaps.domain_ids[]

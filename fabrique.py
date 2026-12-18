@@ -68,6 +68,21 @@ SOURCES = [
         "pages": [("Prades · L'info", "https://www.prades.com/", lecteurs.prades_info)],
     },
     {
+        "id": "marquixanes-documents",
+        "nom": "Mairie de Marquixanes · comptes rendus",
+        "site": "https://marquixanes.fr/",
+        "description": "Comptes rendus du conseil municipal publiés en PDF sur marquixanes.fr (non officiel).",
+        "pages": [("Marquixanes · comptes rendus du conseil", "https://marquixanes.fr/comptes-rendus-du-conseil/",
+                   lecteurs.marquixanes_comptes_rendus)],
+    },
+    {
+        "id": "ria-sirach-documents",
+        "nom": "Mairie de Ria-Sirach · bulletins",
+        "site": "https://riasirach.fr/",
+        "description": "Bulletins municipaux publiés en PDF sur riasirach.fr (non officiel).",
+        "pages": [("Ria-Sirach · bulletins municipaux", "https://riasirach.fr/bulletin/", lecteurs.ria_sirach_bulletins)],
+    },
+    {
         "id": "vigilance-66",
         "nom": "Vigilance météo · Pyrénées-Orientales",
         "site": "https://vigilance.meteofrance.fr/fr/pyrenees-orientales",
