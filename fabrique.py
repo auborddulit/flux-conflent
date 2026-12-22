@@ -392,6 +392,29 @@ SOURCES = [
 ]
 
 
+def _copie(ident_source: str, nom: str, adresse: str, rubriques: list[str]) -> dict:
+    """La source qui recopie, en réduit, un vrai flux (demande D de Mairie Poppins, § 9)."""
+    ident, extrait_permis = catalogue.COPIES[adresse]
+    mairie = next(s for s in catalogue.CATALOGUE if s["id"] == ident_source)
+    contenu = "titre, date, court extrait et lien" if extrait_permis else "titre, date et lien, sans extrait"
+    return {
+        "id": ident,
+        **({"insee": mairie["insee"]} if "insee" in mairie else {}),
+        "nom": f"{nom} · copie",
+        "site": mairie["site"],
+        "description": f"Copie réduite de {adresse} pour la version web de Mairie Poppins : {contenu} (non officiel). "
+                       "Dans un lecteur RSS, suivre plutôt le vrai flux.",
+        "rubriques": rubriques,  # l'entrée se range dans celles que le catalogue annonce pour le vrai flux
+        "sans_extrait": not extrait_permis,
+        "vide_normal": True,  # le flux répond, mais n'annonce rien ; sa forme est vérifiée par le lecteur
+        "pages": [(f"{nom} · copie", adresse, lecteurs.flux_d_origine(extrait_permis))],
+    }
+
+
+COPIES = [_copie(ident, nom, adresse, rubriques)
+          for ident, nom, adresse, rubriques, etat, _ in catalogue.FLUX_ORIGINE if etat == "vivant"]
+
+
 # ------------------------------------------------------------------ réseau
 DUREE_MAX = 90  # secondes pour lire une page en entier : un site qui répond au compte-gouttes ne bloque pas tout
 
@@ -528,6 +551,8 @@ def type_du_titre(titre: str) -> str | None:
 
 def ranger(source: dict, e: dict) -> tuple[str, str | None]:
     """(rubrique, type) d'une entrée, d'après sa catégorie (et son titre quand la catégorie ne suffit pas)."""
+    if source.get("rubriques"):
+        return ranger_copie(source["rubriques"], e)
     cat, titre = simple(e.get("categorie") or ""), e.get("titre") or ""
     if cat.startswith("agenda"):
         return "agenda", None
@@ -542,6 +567,26 @@ def ranger(source: dict, e: dict) -> tuple[str, str | None]:
     if source["id"].endswith(("-documents", "-actes")):
         return "documents", type_du_titre(titre) or "autres"
     return "annonces", None
+
+
+MOTS_AGENDA = re.compile(r"\b(calendriers?|agendas?|evenements?|sorties|manifestations?)\b")  # les mêmes que l'appli
+
+
+def ranger_copie(rubriques: list[str], e: dict) -> tuple[str, str | None]:
+    """(rubrique, type) d'une entrée recopiée : chaque site a ses propres catégories (« Non classé », « CM 2026 »),
+    on ne la range donc que dans les rubriques annoncées pour son flux ; dans le doute, la première."""
+    titre, cats = e.get("titre") or "", [simple(c) for c in e.get("categories") or []]
+    rubrique = rubriques[0]
+    if "agenda" in rubriques and (e["date_evenement"] or any(MOTS_AGENDA.search(c) for c in cats)):
+        rubrique = "agenda"
+    elif "documents" in rubriques:
+        sorte = (type_du_titre(titre) or next(filter(None, map(type_du_titre, cats)), None)
+                 or ("conseil" if any(re.match(r"cm \d{4}$", c) for c in cats) else None))
+        if sorte:
+            return "documents", sorte
+    if rubrique == "agenda" and simple(titre).startswith("conseil municipal"):
+        return "agenda", "conseil"
+    return rubrique, None
 
 
 def commune_du_lieu(lieu: str) -> tuple[str, str] | None:
@@ -602,21 +647,24 @@ def ecrire_flux(source: dict, entrees: list[dict], dates: dict[str, str], mainte
         ET.SubElement(item, "title").text = e["titre"]
         ET.SubElement(item, "link").text = e["lien"]
         ET.SubElement(item, "guid", {"isPermaLink": "false"}).text = e["guid"]
-        ET.SubElement(item, "pubDate").text = dates.get(e["guid"]) or email.utils.format_datetime(maintenant)
-        ET.SubElement(item, "category").text = e["categorie"]  # toujours le premier, sans domain
+        # « parution » : la date que donne le vrai flux (copies) ; sinon, celle où la fabrique a vu l'entrée
+        ET.SubElement(item, "pubDate").text = (e.get("parution") or dates.get(e["guid"])
+                                               or email.utils.format_datetime(maintenant))
+        for categorie in e.get("categories", [e["categorie"]]):  # toujours en premier, sans domain
+            ET.SubElement(item, "category").text = categorie
         rubrique, sorte = ranger(source, e)
         ET.SubElement(item, "category", {"domain": "rubrique"}).text = rubrique
         if sorte:
             ET.SubElement(item, "category", {"domain": "type"}).text = sorte
         lieu = e.get("lieu")
         commune = commune_du_lieu(lieu) if lieu else None
-        insee = commune[1] if commune else source.get("insee")
+        insee = source.get("insee") or (commune[1] if commune else None)
         if insee:
             ET.SubElement(item, "category", {"domain": "commune"}).text = insee
         texte = "" if source.get("sans_extrait") else e["extrait"]
         debut, fin = e["date_evenement"], e.get("date_fin")
         if debut:
-            quand = (f"Du {debut:%d/%m/%Y} au {fin:%d/%m/%Y}" if hasattr(fin, "strftime") and fin != debut
+            quand = (f"Du {debut:%d/%m/%Y} au {fin:%d/%m/%Y}" if hasattr(fin, "strftime") and f"{fin:%Y-%m-%d}" != f"{debut:%Y-%m-%d}"
                      else f"Le {debut:%d/%m/%Y}")
             texte = f"{quand}. {texte}".strip()
         if texte:
@@ -646,9 +694,9 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
     entrees, problemes, pages, lectures = [], [], [], []
 
     def pour_le_tableau(e: dict) -> dict:
-        vue = dates.get(e["guid"])
+        vue = e.get("parution") or dates.get(e["guid"])
         return {"titre": e["titre"], "lien": e["lien"],
-                "date_evenement": e["date_evenement"].isoformat() if e["date_evenement"] else None,
+                "date_evenement": f"{e['date_evenement']:%Y-%m-%d}" if e["date_evenement"] else None,
                 "vue": (email.utils.parsedate_to_datetime(vue) if vue else maintenant).isoformat()}
 
     for numero, (nom, url, lecteur, *reglages) in enumerate(source["pages"]):
@@ -728,10 +776,10 @@ def fabriquer(source: dict, maintenant: dt.datetime) -> tuple[str | None, list[s
     return ecrire_flux(source, list(uniques.values()), dates, maintenant), [], pages
 
 
-def page_index(sources: list[dict]) -> str:
-    lignes = "\n".join(
+def page_index(sources: list[dict], copies: list[dict]) -> str:
+    lignes, lignes_copies = ("\n".join(
         f'<li><a href="{s["id"]}.xml">{html.escape(s["nom"])}</a> — {html.escape(s["description"])}</li>'
-        for s in sources)
+        for s in liste) for liste in (sources, copies))
     return f"""<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><title>flux-conflent</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -741,6 +789,12 @@ def page_index(sources: list[dict]) -> str:
 qui n'en proposent pas. Chaque entrée renvoie à la page d'origine, qui fait foi.</p>
 <ul>
 {lignes}
+</ul>
+<h2>Copies de vrais flux</h2>
+<p>Ces sites ont leur propre flux RSS : c'est lui qu'il faut suivre dans un lecteur. La fabrique n'en publie une copie
+réduite que pour la version web de Mairie Poppins, car un navigateur ne peut pas lire ces sites directement.</p>
+<ul>
+{lignes_copies}
 </ul>
 <p><a href="tableau.html">Tableau de bord</a> · <a href="catalogue.json">Catalogue des flux</a> · <a href="https://github.com/auborddulit/flux-conflent">Code source</a></p>
 </body></html>
@@ -762,7 +816,7 @@ def main() -> int:
     sortie.mkdir(parents=True, exist_ok=True)
     maintenant = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     echec, toutes_pages, en_panne = False, [], []
-    for source in SOURCES:
+    for source in SOURCES + COPIES:
         print(f"{source['nom']} :")
         texte, problemes, pages = fabriquer(source, maintenant)
         toutes_pages.extend(pages)
@@ -776,7 +830,7 @@ def main() -> int:
                 print(f"::warning::{source['nom']} — rubrique « {rubrique} » absente du catalogue")
     (sortie / "catalogue.json").write_text(catalogue.ecrire(ADRESSE_PUBLIQUE), encoding="utf-8")
     en_panne = [p for p in toutes_pages if p["etat"] not in tableau.SANS_PANNE]
-    (sortie / "index.html").write_text(page_index(SOURCES), encoding="utf-8")
+    (sortie / "index.html").write_text(page_index(SOURCES, COPIES), encoding="utf-8")
     etat = tableau.etat_suivant(tableau.etat_precedent(ADRESSE_PUBLIQUE, lire), toutes_pages, maintenant)
     tableau.ecrire(sortie, etat, maintenant)
     if os.environ.get("GITHUB_OUTPUT"):

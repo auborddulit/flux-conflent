@@ -39,7 +39,7 @@ Des flux RSS **non officiels** pour les sites de communes du Conflent qui n'en p
 
 ## Flux d'origine
 
-Ces sites ont déjà un vrai flux RSS : la fabrique ne le refait pas, il suffit de le suivre.
+Ces sites ont déjà un vrai flux RSS : c'est lui qu'il faut suivre dans un lecteur RSS. La fabrique n'en publie qu'une copie réduite, pour la version web de Mairie Poppins (voir « Copies pour la version web »).
 
 | Site | Flux | Remarque (relevé du 18/12/2026) |
 |---|---|---|
@@ -68,10 +68,32 @@ Ces sites ont déjà un vrai flux RSS : la fabrique ne le refait pas, il suffit 
 | Département des Pyrénées-Orientales · agenda | `https://www.ledepartement66.fr/agenda/feed/` | Agenda, à jour |
 | Vernet-les-Bains · lettre d'information | `https://newsletter-vernetlesbains.blogspot.com/feeds/posts/default` | Flux Atom de la lettre d'information de la commune (dernière en juin 2026). Le site de la mairie est en refonte : on attend le nouveau. |
 
+## Copies pour la version web
+
+La version web de Mairie Poppins s'ouvre dans un navigateur, et un navigateur bloque souvent la lecture d'un autre site. La fabrique publie donc, à côté de ses flux, une **copie réduite** de chaque vrai flux encore vivant : titre, lien, identifiant, date et catégories d'origine, adresses des PDF, et un court extrait seulement quand les mentions légales du site n'interdisent pas la reproduction. Jamais le texte entier, les images ni le nom de l'auteur. Une entrée retirée par le site disparaît aussi de la copie. **Dans un lecteur RSS, suivre le vrai flux, pas la copie.**
+
+| Site | Copie | Extrait |
+|---|---|---|
+| CC Conflent Canigó | `https://auborddulit.github.io/flux-conflent/cc-conflent-canigo-copie.xml` | non |
+| Mairie de Catllar | `https://auborddulit.github.io/flux-conflent/catllar-copie.xml` | oui |
+| Mairie de Vinça | `https://auborddulit.github.io/flux-conflent/vinca-copie.xml` | oui |
+| Mairie de Los Masos | `https://auborddulit.github.io/flux-conflent/los-masos-copie.xml` | non |
+| Mairie de Ria-Sirach | `https://auborddulit.github.io/flux-conflent/ria-sirach-copie.xml` | oui |
+| Mairie de Ria-Sirach · agenda | `https://auborddulit.github.io/flux-conflent/ria-sirach-agenda-copie.xml` | oui |
+| Mairie de Villefranche-de-Conflent | `https://auborddulit.github.io/flux-conflent/villefranche-de-conflent-copie.xml` | non |
+| Mairie de Fontpédrouse | `https://auborddulit.github.io/flux-conflent/fontpedrouse-copie.xml` | non |
+| Mairie de Nohèdes | `https://auborddulit.github.io/flux-conflent/nohedes-copie.xml` | oui |
+| Parc naturel régional des Pyrénées catalanes | `https://auborddulit.github.io/flux-conflent/parc-pyrenees-catalanes-copie.xml` | oui |
+| Département des Pyrénées-Orientales | `https://auborddulit.github.io/flux-conflent/departement-66-copie.xml` | non |
+| Département des Pyrénées-Orientales · agenda | `https://auborddulit.github.io/flux-conflent/departement-66-agenda-copie.xml` | non |
+| Vernet-les-Bains · lettre d'information | `https://auborddulit.github.io/flux-conflent/vernet-les-bains-copie.xml` | oui |
+
+Une entrée que le site publie sans titre prend le début de son texte ou, sans extrait permis, « Publication du 10/04/2026 ». Un extrait qui ne fait que répéter le titre n'est pas repris.
+
 ## Comment ça marche
 
 - 4 fois par jour, GitHub Actions lit les pages (`fabrique.py`, `lecteurs.py`), en respectant le `robots.txt` de chaque site et avec un `User-Agent` qui dit qui lit.
-- Chaque entrée garde la date à laquelle la fabrique l'a vue pour la première fois.
+- Chaque entrée garde la date à laquelle la fabrique l'a vue pour la première fois (une copie garde la date donnée par le vrai flux).
 - Un flux ne contient **que le titre, la date, un court extrait et le lien**, plus l'adresse des PDF joints. Il ne republie ni le texte entier, ni les images, ni les PDF.
 - Une page qui répond mais n'a rien à dire (tout est vert, hors saison) est « Rien à signaler » au tableau de bord : ce n'est pas une panne.
 - Si une page ne donne plus rien (le site a changé, la clé a expiré…), le flux précédent reste en ligne, le ticket « Flux en panne » s'ouvre tout seul et le [tableau de bord](https://auborddulit.github.io/flux-conflent/tableau.html) le montre. Le ticket se ferme quand tout repart.
@@ -82,18 +104,18 @@ Des balises facultatives, avec des mots fixes, pour que l'appli Mairie Poppins n
 
 | Balise | Valeurs | Quand |
 |---|---|---|
-| `<category>` (sans `domain`) | la catégorie du site (« Procès-verbaux », « Agenda »…) | toujours, en premier |
+| `<category>` (sans `domain`) | la catégorie du site (« Procès-verbaux », « Agenda »…) | en premier ; dans une copie, toutes les catégories d'origine (parfois aucune) |
 | `<category domain="rubrique">` | `annonces`, `agenda`, `documents` ou `alertes` | toujours |
 | `<category domain="type">` | `conseil`, `deliberations`, `arretes`, `bulletins` ou `autres` | pour les documents, et pour une séance du conseil dans l'agenda |
 | `<category domain="commune">` | le code INSEE de la commune (5 chiffres) | pour un flux de commune ; pour l'office de tourisme, quand le lieu est une commune des Pyrénées-Orientales (liste officielle de l'INSEE, `communes-66.csv`) |
 | `<ev:startdate>`, `<ev:enddate>`, `<ev:location>` | `AAAA-MM-JJ` ; le lieu | pour l'agenda, quand la page les donne (module « événement » du RSS) |
 | `<dc:date>` | `AAAA-MM-JJ` ou `AAAA-MM` | pour un document, la date de la séance ou de l'acte quand on la connaît (Dublin Core) |
 
-La `pubDate` reste la date où la fabrique a vu l'entrée la première fois. Une catégorie que la fabrique ne connaît pas est signalée dans le journal de la fabrication (« catégorie inconnue »).
+La `pubDate` reste la date où la fabrique a vu l'entrée la première fois ; dans une copie, c'est celle du vrai flux. Une copie ne se range que dans les rubriques que le catalogue annonce pour son flux. Une catégorie que la fabrique ne connaît pas est signalée dans le journal de la fabrication (« catégorie inconnue »).
 
 ### Le catalogue des flux
 
-`https://auborddulit.github.io/flux-conflent/catalogue.json` liste, à chaque fabrication, ce qu'un habitant peut suivre : une **source** par mairie, plus la CC, le Parc, l'office de tourisme, la préfecture, le Département et les trois alertes. Chaque source réunit ses flux fabriqués ici et ses vrais flux (table « Flux d'origine », dont les flux vides, figés ou remplacés par un flux d'ici sont écartés), avec les rubriques qu'on y trouve. Pour une mairie : son code INSEE et l'identifiant de sa fiche dans l'[annuaire du service public](https://lannuaire.service-public.fr/). Le contenu vient de `catalogue.py` ; l'identifiant d'une source ne change jamais.
+`https://auborddulit.github.io/flux-conflent/catalogue.json` liste, à chaque fabrication, ce qu'un habitant peut suivre : une **source** par mairie, plus la CC, le Parc, l'office de tourisme, la préfecture, le Département et les trois alertes. Chaque source réunit ses flux fabriqués ici et ses vrais flux (table « Flux d'origine », dont les flux vides, figés ou remplacés par un flux d'ici sont écartés), avec les rubriques qu'on y trouve ; un vrai flux a aussi l'adresse de sa copie réduite (`copie`). Pour une mairie : son code INSEE et l'identifiant de sa fiche dans l'[annuaire du service public](https://lannuaire.service-public.fr/). Le contenu vient de `catalogue.py` ; l'identifiant d'une source ne change jamais.
 
 ## Sources et licences
 
@@ -112,7 +134,7 @@ La `pubDate` reste la date où la fabrique a vu l'entrée la première fois. Une
 1. Lancer **Actions → Relevé des pages → Run workflow** avec l'adresse des pages : le journal montre leur structure.
 2. Écrire un lecteur dans `lecteurs.py` et ses essais dans `tests/`.
 3. Ajouter la source dans `SOURCES` (`fabrique.py`), après avoir relu les mentions légales du site.
-4. La ranger dans le catalogue (`catalogue.py`) : dans la source de sa commune, avec ses rubriques. Un vrai flux trouvé sur le site va dans `FLUX_ORIGINE`, et sa ligne dans la table « Flux d'origine » ci-dessus (un essai vérifie que les deux sont pareils).
+4. La ranger dans le catalogue (`catalogue.py`) : dans la source de sa commune, avec ses rubriques. Un vrai flux trouvé sur le site va dans `FLUX_ORIGINE` (et, s'il est vivant, dans `COPIES`, avec ou sans extrait d'après les mentions légales), et sa ligne dans la table « Flux d'origine » ci-dessus (un essai vérifie que les deux sont pareils).
 
 Essais en local : `pip install -r requirements.txt && python -m unittest discover -s tests -v`.
 

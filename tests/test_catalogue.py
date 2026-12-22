@@ -71,7 +71,7 @@ class Catalogue(unittest.TestCase):
                 if "annuaire" in s:
                     self.assertRegex(s["annuaire"], r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
                 for f in s["flux"]:
-                    self.assertEqual(set(f), {"adresse", "rubriques", "fabrique"})
+                    self.assertEqual(set(f), {"adresse", "rubriques", "fabrique"} | (set() if f["fabrique"] else {"copie"}))
                     self.assertTrue(f["rubriques"])
                     self.assertLessEqual(set(f["rubriques"]), set(catalogue.RUBRIQUES))
 
@@ -103,6 +103,24 @@ class Catalogue(unittest.TestCase):
         ria = next(s for s in self.sources if s["id"] == "ria-sirach")
         self.assertEqual([f["adresse"] for f in ria["flux"]], [
             f"{PUBLIQUE}/ria-sirach-documents.xml", "https://riasirach.fr/feed/", "https://riasirach.fr/events/feed/"])
+
+    def test_copies_des_vrais_flux(self):
+        """Demande D (§ 9.6) : chaque vrai flux vivant a sa copie, jamais listée comme un flux à part."""
+        vivants = [adresse for _, _, adresse, _, etat, _ in catalogue.FLUX_ORIGINE if etat == "vivant"]
+        self.assertEqual(sorted(vivants), sorted(catalogue.COPIES))
+        copies = {f["adresse"]: f["copie"] for f in self.flux if not f["fabrique"]}
+        self.assertEqual(sorted(copies), sorted(vivants))
+        self.assertEqual(copies["https://catllar.fr/feed/"], f"{PUBLIQUE}/catllar-copie.xml")
+        self.assertEqual(sorted(copies.values()), sorted(f"{PUBLIQUE}/{s['id']}.xml" for s in fabrique.COPIES))
+        self.assertFalse(set(copies.values()) & {f["adresse"] for f in self.flux})
+        self.assertEqual(len(set(copies.values())), len(vivants))
+        self.assertFalse({s["id"] for s in fabrique.COPIES} & {s["id"] for s in fabrique.SOURCES})
+
+    def test_copies_sans_extrait(self):
+        """Les sites qui interdisent la reproduction : titre, date et lien seulement."""
+        interdits = {"cc-conflent-canigo-copie", "los-masos-copie", "villefranche-de-conflent-copie",
+                     "fontpedrouse-copie", "departement-66-copie", "departement-66-agenda-copie"}
+        self.assertEqual({s["id"] for s in fabrique.COPIES if s["sans_extrait"]}, interdits)
 
     def test_site_de_la_source(self):
         """Le site annoncé est celui que lisent ses flux (fabriqués ou d'origine)."""
