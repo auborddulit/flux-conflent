@@ -92,7 +92,7 @@ Demandes de l'appli (`auborddulit/mairie-poppins`, `docs/demandes-flux-conflent.
 - **Demande B** (demande n° 19) : catalogue `catalogue.json` des flux (`catalogue.py`), validé par la personne le
   18/12/2026, avec les codes de toutes les communes du département pour l'agenda de l'office de tourisme.
 - **Demande C** (l'heure et le lieu des événements, § 8) : **pas encore faite** (au 22/12/2026).
-- **Demande D** (§ 9) : copie réduite des 13 vrais flux vivants (`<nom>-copie.xml`), pour la version web, faite le
+- **Demande D** (demande n° 22, § 9) : copie réduite des 13 vrais flux vivants (`<nom>-copie.xml`), pour la version web, faite le
   22/12/2026 avant la C (elles sont indépendantes). Voir « Copies des vrais flux ».
 
 ## Voir une page
