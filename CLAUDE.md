@@ -91,6 +91,9 @@ Demandes de l'appli (`auborddulit/mairie-poppins`, `docs/demandes-flux-conflent.
 - **Demande A** (demande n° 17) : rubrique, type, commune et dates écrits dans chaque entrée (voir « Rangement »).
 - **Demande B** (demande n° 19) : catalogue `catalogue.json` des flux (`catalogue.py`), validé par la personne le
   18/12/2026, avec les codes de toutes les communes du département pour l'agenda de l'office de tourisme.
+- **Demande C** (l'heure et le lieu des événements, § 8) : **pas encore faite** (au 22/12/2026).
+- **Demande D** (§ 9) : copie réduite des 13 vrais flux vivants (`<nom>-copie.xml`), pour la version web, faite le
+  22/12/2026 avant la C (elles sont indépendantes). Voir « Copies des vrais flux ».
 
 ## Voir une page
 
@@ -138,6 +141,11 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
   vrais flux, avec leur état (`vivant`, `vide`, `fige`, `remplace` : seul `vivant` entre au catalogue) ; la table
   « Flux d'origine » du README doit être la même, ligne pour ligne (essai). **Un `id` de source ne change jamais.**
   Tout nouveau flux de `SOURCES` doit être rangé dans une source du catalogue (sinon un essai échoue).
+- Copies (`COPIES` dans `catalogue.py` : adresse du vrai flux → identifiant, extrait permis ; `fabrique.COPIES` en fait
+  des sources comme les autres, avec `rubriques`) : lues par `lecteurs.flux_d_origine(extrait_permis)`. Tout flux
+  `vivant` de `FLUX_ORIGINE` doit y être (essai), et sa clé `copie` dans le catalogue n'est jamais une `adresse` (l'appli
+  Android lirait tout en double). Clés d'entrée propres aux copies : `parution` (`pubDate` d'origine) et `categories`
+  (toutes). `ranger_copie` ne range que dans les `rubriques` de la source ; dans le doute, la première.
 - `communes-66.csv` : les 226 communes des Pyrénées-Orientales (`insee;nom`, nom officiel avec son article :
   « Los Masos », « Le Boulou »), lu dans `COMMUNES`. « ST » ou « STE » au début d'un lieu vaut « Saint(e) ».
 - `lecteurs.py` : un lecteur par forme de page, qui rend une liste d'entrées (dict : guid, titre, lien,
@@ -376,3 +384,18 @@ REST (`gh api`, pas GraphQL), puis lire le journal avec
 - Autres pages, non lues : arrêtés (`/copie-de-arr%C3%AAt%C3%A9s`, des noms de personnes dans les titres),
   délibérations de l'EPIC tourisme (`/copie-de-d%C3%A9lib%C3%A9rations-2024`, site Jimdo intégré), ordres du jour
   (`/ordre-du-jour`), procès-verbaux (`/conseils`).
+
+### Copies des vrais flux (demande D, relevé du 22/12/2026)
+
+- Les `robots.txt` des 11 sites permettent la lecture des 13 flux (Nohèdes : vide ; blogspot de Vernet : 404).
+- Entrées sans titre (Catllar, Parc ; à la CC, un titre « / ’ - » dont les lettres ont disparu) : le début du texte ; sans
+  extrait permis, « Publication du jj/mm/aaaa » (choix de la personne le 22/12/2026).
+- Nohèdes (Meabilis) donne à part `<mb:eventDateRange>` (`from`, `to`, heure d'ici), `<mb:specifyHours>` et `<mb:location>` :
+  l'entrée va dans l'agenda, avec ses dates (choix de la personne le 22/12/2026) ; sans ces dates, c'est une annonce.
+  D'où `["annonces", "agenda"]` pour son vrai flux dans le catalogue. Sur plusieurs jours, `ev:enddate` est un jour seul.
+- Agendas du Département et de Ria-Sirach : pas de date d'événement écrite. Le flux du Département ne la donne pas. Celui
+  de Ria-Sirach (Modern Events Calendar, espace de noms `mec:`) était vide : **à relever quand il aura un événement**.
+- Los Masos (flux sans extrait) : ses résumés peuvent nommer des habitants. Raison de plus pour ne jamais y ajouter
+  l'extrait.
+- Vinça : le résumé ne fait que répéter le titre (l'info est dans une affiche) : pas d'extrait dans ce cas.
+- Lettre de Vernet (Blogger) : plus de 300 000 caractères, code caché de Word compris ; le relevé la coupe, pas la fabrique.

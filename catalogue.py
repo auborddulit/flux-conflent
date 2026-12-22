@@ -3,6 +3,8 @@
 Une *source* est ce que l'habitant suit (une mairie, la CC, une alerte) ; elle réunit des flux fabriqués ici
 (déclarés dans fabrique.SOURCES) et de vrais flux des sites (FLUX_ORIGINE, que reprend le README).
 Le catalogue est publié à chaque fabrication : catalogue.json, à côté des flux.
+Chaque vrai flux vivant a une copie réduite (COPIES, demande D, § 9), pour la version web de Mairie Poppins : un
+navigateur ne peut pas lire le site d'origine. Elle est donnée à côté de l'adresse d'origine (clé « copie »).
 """
 from __future__ import annotations
 
@@ -130,7 +132,8 @@ FLUX_ORIGINE = [
     ("fontpedrouse", "Mairie de Fontpédrouse", "https://fontpedrouse.com/feed/", ["annonces", "documents"],
      "vivant", "Actualités et comptes rendus du conseil, à jour"),
     ("campome", "Mairie de Campôme", "https://campome.com/index.php/feed/", ["annonces"], "vide", "Vide"),
-    ("nohedes", "Mairie de Nohèdes", "https://www.nohedes.fr/actualites/index.rss", ["annonces"], "vivant",
+    ("nohedes", "Mairie de Nohèdes", "https://www.nohedes.fr/actualites/index.rss",
+     ["annonces", "agenda"], "vivant",
      "Actualités, à jour (le flux `/index.rss` de l'accueil ne liste que les pages du site)"),
     ("valmanya", "Mairie de Valmanya", "https://valmanya.com/feed/", ["annonces"], "fige",
      "Figé : rien depuis août 2024"),
@@ -156,6 +159,25 @@ FLUX_ORIGINE = [
      "refonte : on attend le nouveau."),
 ]
 
+# Copie réduite de chaque vrai flux vivant : adresse d'origine → (identifiant de la copie, extrait permis).
+# Extrait permis seulement si les mentions légales du site n'interdisent pas la reproduction ; au moindre doute, False.
+COPIES = {
+    "https://www.conflentcanigo.fr/blog-feed.xml": ("cc-conflent-canigo-copie", False),
+    "https://mairiedelosmasos.fr/feed/": ("los-masos-copie", False),
+    "https://villefranchedeconflent.fr/feed/": ("villefranche-de-conflent-copie", False),
+    "https://fontpedrouse.com/feed/": ("fontpedrouse-copie", False),
+    "https://www.ledepartement66.fr/feed/": ("departement-66-copie", False),
+    "https://www.ledepartement66.fr/agenda/feed/": ("departement-66-agenda-copie", False),
+    "https://catllar.fr/feed/": ("catllar-copie", True),
+    "https://mairiedevinca.fr/feed/": ("vinca-copie", True),
+    "https://riasirach.fr/feed/": ("ria-sirach-copie", True),
+    "https://riasirach.fr/events/feed/": ("ria-sirach-agenda-copie", True),
+    "https://www.nohedes.fr/actualites/index.rss": ("nohedes-copie", True),
+    "https://www.parc-pyrenees-catalanes.fr/feed/": ("parc-pyrenees-catalanes-copie", True),
+    "https://newsletter-vernetlesbains.blogspot.com/feeds/posts/default": ("vernet-les-bains-copie", True),
+}
+
+
 def catalogue(adresse_publique: str) -> dict:
     """Le contenu de catalogue.json : chaque source avec ses flux fabriqués, puis ses vrais flux vivants."""
     sources = []
@@ -163,7 +185,8 @@ def catalogue(adresse_publique: str) -> dict:
         source = {k: v for k, v in s.items() if k != "fabriques"}
         source["flux"] = [{"adresse": f"{adresse_publique}/{ident}.xml", "rubriques": rubriques, "fabrique": True}
                           for ident, rubriques in s["fabriques"].items()]
-        source["flux"] += [{"adresse": adresse, "rubriques": rubriques, "fabrique": False}
+        source["flux"] += [{"adresse": adresse, "rubriques": rubriques, "fabrique": False,
+                            "copie": f"{adresse_publique}/{COPIES[adresse][0]}.xml"}
                            for ident, _, adresse, rubriques, etat, _ in FLUX_ORIGINE
                            if ident == s["id"] and etat == "vivant"]
         sources.append(source)
@@ -175,5 +198,8 @@ def ecrire(adresse_publique: str) -> str:
 
 
 def rubriques_declarees(ident: str) -> list[str]:
-    """Les rubriques annoncées dans le catalogue pour le flux fabriqué <ident>.xml."""
+    """Les rubriques annoncées dans le catalogue pour le flux fabriqué (ou la copie) <ident>.xml."""
+    for _, _, adresse, rubriques, _, _ in FLUX_ORIGINE:
+        if COPIES.get(adresse, ("",))[0] == ident:
+            return rubriques
     return next((s["fabriques"][ident] for s in CATALOGUE if ident in s["fabriques"]), [])

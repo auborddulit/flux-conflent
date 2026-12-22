@@ -1265,3 +1265,130 @@ def cc_conflent_canigo_deliberations(html: str, url: str) -> list[dict]:
     if entrees and not seances_vues:
         raise ValueError("aucun titre « CONSEIL DU … » : la page a changé de forme")
     return entrees
+
+
+# ------------------------------------------- copies réduites des vrais flux
+ATOM = "{http://www.w3.org/2005/Atom}"
+CONTENU_RSS = "{http://purl.org/rss/1.0/modules/content/}encoded"
+MEABILIS = "{http://www.meabilis.fr/ns/1.0}"  # le logiciel du site de Nohèdes
+# WordPress termine ses extraits par « L'article … est apparu en premier sur … » (parfois resté en anglais)
+SIGNATURE = r"(?:est apparu en premier sur|appeared first on|first appeared on)\b"
+DEBUT_SIGNATURE = r"(?:L[’']article|The post)\b"
+SIGNATURE_WORDPRESS = re.compile(rf"{DEBUT_SIGNATURE}(?:(?!{DEBUT_SIGNATURE}).)*?{SIGNATURE}.*$", re.S)
+TIRETS = r"\s*[–—-](?:\s+[–—-])+\s*"  # « Travaux – – – – Dans le cadre… » : un trait tracé avec des tirets
+
+
+def _texte_seul(html: str) -> str:
+    """Le texte d'un morceau de HTML, sans balises ni caractères invisibles."""
+    if "<" in html or "&" in html:
+        html = BeautifulSoup(html, "html.parser").get_text(" ")
+    return propre(re.sub("[\ufeff\u200b\u2060]", "", html))
+
+
+def _texte_du_flux(html: str) -> str:
+    """Le texte d'une description, sans les phrases que le logiciel du site ajoute à la fin."""
+    soup = BeautifulSoup(html, "html.parser")
+    for ajout in soup.select(".read-more, .more-link, style, script"):
+        ajout.decompose()
+    for p in soup.find_all("p"):
+        if re.match(rf"\s*{DEBUT_SIGNATURE}.*{SIGNATURE}", p.get_text(" "), re.S):
+            p.decompose()
+    texte = SIGNATURE_WORDPRESS.sub("", _texte_seul(str(soup)))
+    return re.sub(r"\s*\[(?:…|\.\.\.)\]\s*$", "…", texte).strip()
+
+
+def lettres(texte: str) -> str:
+    """Les lettres et les chiffres seulement : « 16 janvier – L’auteur » et « 16 janvier - L'auteur » sont pareils."""
+    return re.sub(r"[\W_]+", "", texte).lower()
+
+
+def _date_du_flux(texte: str) -> dt.datetime | None:
+    """« Mon, 21 Dec 2026 11:00:40 GMT » (RSS) ou « 2026-06-30T07:27:42-07:00 » (Atom) ; None si c'est illisible."""
+    for lire in (email.utils.parsedate_to_datetime, dt.datetime.fromisoformat):
+        try:
+            quand = lire(texte.strip())
+        except ValueError:
+            continue
+        return quand if quand.tzinfo else quand.replace(tzinfo=dt.timezone.utc)
+    return None
+
+
+def _evenement_meabilis(noeud) -> dict:
+    """Le flux de Nohèdes donne à part les jours, les heures et le lieu d'un événement (<mb:eventDateRange>)."""
+    try:
+        debut, fin = (dt.datetime.fromisoformat((noeud.findtext(f"{MEABILIS}eventDateRange/{MEABILIS}{b}") or "").strip())
+                      .replace(tzinfo=ZoneInfo("Europe/Paris")) for b in ("from", "to"))
+    except ValueError:  # pas d'événement, ou des dates incomplètes : on ne devine pas
+        return {}
+    if fin < debut:
+        return {}
+    heures = (noeud.findtext(f"{MEABILIS}specifyHours") or "").strip() == "1"
+    evenement = {"date_evenement": debut if heures else debut.date()}
+    if fin.date() != debut.date():
+        evenement["date_fin"] = fin.date()  # plusieurs jours : des jours seuls à la fin
+    elif heures and fin != debut:
+        evenement["date_fin"] = fin
+    lieu = _texte_seul(noeud.findtext(f"{MEABILIS}location") or "")
+    return {**evenement, "lieu": lieu} if lieu else evenement
+
+
+def flux_d_origine(extrait_permis: bool):
+    """Un vrai flux RSS ou Atom, réduit : titre, lien, guid, date et catégories d'origine, adresses des PDF, et un
+    court extrait si le site le permet. Ni texte entier, ni image, ni auteur."""
+
+    def lire(texte: str, url: str) -> list[dict]:
+        try:
+            racine = ET.fromstring(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", texte).lstrip("\ufeff \r\n\t"))
+        except ET.ParseError as err:
+            raise ValueError(f"ce n'est pas un flux lisible : {err}") from None
+        atom = racine.tag == f"{ATOM}feed"
+        if not atom and (racine.tag != "rss" or racine.find("channel") is None):
+            raise ValueError(f"ni RSS ni Atom : <{racine.tag}>")
+        entrees = []
+        for noeud in racine.findall(f"{ATOM}entry" if atom else "channel/item"):
+            if atom:
+                balises = {n: noeud.findtext(ATOM + n) or "" for n in ("id", "title", "published", "updated", "summary", "content")}
+                guid, date = balises["id"], balises["published"] or balises["updated"]
+                resume, contenu = balises["summary"], balises["content"]
+                liens = [(li.get("rel") or "alternate", li.get("href") or "", li.get("type") or "")
+                         for li in noeud.findall(f"{ATOM}link")]
+                lien = next((href for rel, href, _ in liens if rel == "alternate"), "")
+                joints = [(href, genre) for rel, href, genre in liens if rel == "enclosure"]
+                cats = [c.get("term") or "" for c in noeud.findall(f"{ATOM}category")]
+                titre = balises["title"]
+            else:
+                guid, date = noeud.findtext("guid") or "", noeud.findtext("pubDate") or ""
+                resume, contenu = noeud.findtext("description") or "", noeud.findtext(CONTENU_RSS) or ""
+                lien, titre = noeud.findtext("link") or "", noeud.findtext("title") or ""
+                joints = [(j.get("url") or "", j.get("type") or "") for j in noeud.findall("enclosure")]
+                cats = [c.text or "" for c in noeud.findall("category")]
+            lien = urljoin(url, lien.strip()) if lien.strip() else ""
+            if not lien.startswith(("https://", "http://")):
+                continue  # rien à ouvrir : une entrée renvoie toujours à la page d'origine
+            quand = _date_du_flux(date)
+            titre, corps = _texte_seul(titre), _texte_du_flux(resume) or _texte_du_flux(contenu)
+            if not lettres(titre):  # publiée sans titre (vide, ou « / ’ - »)
+                titre = extrait(re.split(TIRETS, corps)[0], 80) if extrait_permis else ""
+                if not titre:
+                    titre = (f"Publication du {quand.astimezone(ZoneInfo('Europe/Paris')):%d/%m/%Y}" if quand
+                             else "Publication sans titre")
+            court = extrait(re.sub(TIRETS, " – ", corps).lstrip(" –—-"))  # laissé de côté s'il répète le titre (Vinça)
+            pdfs = [adresse(url, a) for a, genre in joints
+                    if genre == "application/pdf" or a.lower().split("?")[0].endswith(".pdf")]
+            pdfs += pdfs_de(BeautifulSoup(resume + contenu, "html.parser"), url)
+            cats = list(dict.fromkeys(filter(None, map(_texte_seul, cats))))
+            entrees.append({
+                "guid": guid.strip() or lien,
+                "titre": titre,
+                "lien": lien,
+                "extrait": court if extrait_permis and lettres(court) != lettres(titre) else "",
+                "date_evenement": None,
+                "pdfs": [p for p in dict.fromkeys(pdfs) if p.startswith(("https://", "http://"))],
+                "categorie": cats[0] if cats else "",
+                "categories": cats,
+                "parution": (email.utils.format_datetime(quand) if atom else date.strip()) if quand else None,
+                **_evenement_meabilis(noeud),
+            })
+        return entrees
+
+    return lire
